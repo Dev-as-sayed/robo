@@ -1,13 +1,14 @@
-import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "@/i18n";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import { Button } from "@/components/Button";
-import { Card } from "@/components/Card";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { OptionList, type Option } from "@/components/OptionList";
-import { Screen } from "@/components/Screen";
+import { ListScreen } from "@/components/ListScreen";
+import { BottomSheet } from "@/components/BottomSheet";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { StatusPill, type PillTone } from "@/components/StatusPill";
 import { TextField } from "@/components/TextField";
@@ -17,9 +18,10 @@ import {
   useRemindersQuery,
   useSnoozeReminderMutation,
 } from "@/api/reminders-api";
-import { isoDate, parseDateTime, relativeTime } from "@/lib/time";
+import { apiErrorMessage } from "@/api/errors";
+import { formatDayTime, isoDate, parseDateTime, relativeTime } from "@/lib/time";
 import type { Reminder, ReminderChannel, ReminderStatus } from "@/types";
-import { colors, radii, spacing } from "@/theme";
+import { colors, hitTarget, radii, spacing } from "@/theme";
 
 const statusTones: Record<ReminderStatus, PillTone> = {
   active: "success",
@@ -29,6 +31,19 @@ const statusTones: Record<ReminderStatus, PillTone> = {
 };
 
 const channels: ReminderChannel[] = ["device", "phone", "push"];
+
+const statusLabels: Record<ReminderStatus, string> = {
+  active: "Active",
+  snoozed: "Snoozed",
+  completed: "Done",
+  expired: "Expired",
+};
+
+const linkedLabels: Record<string, string> = {
+  todo: "Task",
+  exam: "Exam",
+  schedule: "Class",
+};
 
 /**
  * Only rules the server can evaluate are offered. The weekday set is the one pattern
@@ -51,6 +66,7 @@ function repeatLabel(rrule: string | null): string | null {
 
 export default function RemindersScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ new?: string }>();
   const { t } = useTranslation();
 
   const filters: { value: ReminderStatus | "all"; label: string }[] = [
@@ -83,8 +99,20 @@ export default function RemindersScreen() {
   const [repeat, setRepeat] = useState("none");
   const [picked, setPicked] = useState<ReminderChannel[]>(["device"]);
   const [formError, setFormError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
 
-  const { data, isLoading, isError, error, refetch } = useRemindersQuery();
+  useEffect(() => {
+    if (params.new === "1") {
+      setSheetOpen(true);
+      router.setParams({ new: "" });
+    }
+  }, [params.new, router]);
+
+  const { data, isLoading, isFetching, isError, error, refetch } =
+    useRemindersQuery();
   const [createReminder, { isLoading: creating }] = useCreateReminderMutation();
   const [snoozeReminder] = useSnoozeReminderMutation();
   const [deleteReminder] = useDeleteReminderMutation();
@@ -147,8 +175,28 @@ export default function RemindersScreen() {
         ...(linked === "none" ? {} : { linkedEntity: linked }),
       }).unwrap();
       reset();
+      setSheetOpen(false);
     } catch {
       setFormError("Robo could not save that reminder. Try again.");
+    }
+  };
+
+  const snooze = async (reminder: Reminder) => {
+    setFeedback(null);
+    setActionError(null);
+    setBusyId(reminder.id);
+    try {
+      const updated = await snoozeReminder(reminder.id).unwrap();
+      setFeedback(
+        updated.at
+          ? `Snoozed until ${formatDayTime(updated.at)}.`
+          : "Reminder snoozed."
+      );
+      await refetch();
+    } catch (caught) {
+      setActionError(apiErrorMessage(caught, "Could not snooze that reminder."));
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -158,40 +206,105 @@ export default function RemindersScreen() {
       {
         text: "Delete",
         style: "destructive",
-        onPress: () => void deleteReminder(reminder.id),
+        onPress: () => {
+          setActionError(null);
+          setBusyId(reminder.id);
+          void deleteReminder(reminder.id)
+            .unwrap()
+            .catch(caught =>
+              setActionError(apiErrorMessage(caught, "Could not delete that reminder."))
+            )
+            .finally(() => setBusyId(null));
+        },
       },
     ]);
   };
 
   return (
-    <Screen>
-      <ScreenHeader kicker="REMINDERS" onBack={() => router.back()} />
+    <>
+      <ListScreen
+        data={reminders}
+        keyExtractor={reminder => reminder.id}
+        extraData={busyId}
+        refreshing={isFetching}
+        onRefresh={() => void refetch()}
+        ListHeaderComponent={
+          <>
+            <ScreenHeader
+              kicker="REMINDERS"
+              onBack={() => router.back()}
+              right={
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Add a reminder"
+                  onPress={() => setSheetOpen(true)}
+                  style={styles.addButton}
+                >
+                  <Ionicons name="add" size={24} color={colors.accent} />
+                </Pressable>
+              }
+            />
 
-      <OptionList
-        label="Show"
-        value={filter}
-        options={filters}
-        onChange={setFilter}
-      />
+            <OptionList
+              label="Show"
+              value={filter}
+              options={filters}
+              onChange={setFilter}
+            />
 
-      {isError ? (
-        <ErrorBanner
-          message={
-            typeof error === "string" ? error : "Reminders could not be loaded."
-          }
-        />
-      ) : null}
-
-      {isLoading ? (
-        <Text style={styles.muted}>Loading reminders…</Text>
-      ) : reminders.length === 0 ? (
-        <EmptyState
-          title="Nothing here."
-          body="Add a reminder below, or ask Robo in chat."
-        />
-      ) : (
-        reminders.map(reminder => (
-          <View key={reminder.id} style={styles.row}>
+            {isError ? (
+              <ErrorBanner
+                message={
+                  typeof error === "string"
+                    ? error
+                    : "Reminders could not be loaded."
+                }
+                onRetry={() => void refetch()}
+              />
+            ) : null}
+            {actionError ? (
+              <ErrorBanner
+                message={actionError}
+                onRetry={() => setActionError(null)}
+                retryLabel="Dismiss"
+              />
+            ) : null}
+            {feedback ? (
+              <Text accessibilityLiveRegion="polite" style={styles.feedback}>
+                {feedback}
+              </Text>
+            ) : null}
+          </>
+        }
+        ListEmptyComponent={
+          isLoading ? (
+            <View style={styles.loading}>
+              <ActivityIndicator color={colors.accent} />
+            </View>
+          ) : (
+            <EmptyState
+              title={
+                filter === "all" ? "No reminders yet." : "Nothing in this filter."
+              }
+              body={
+                filter === "all"
+                  ? "Add a reminder with the + button, or ask Robo in chat."
+                  : "Try another filter to see your other reminders."
+              }
+              action={
+                filter !== "all" ? (
+                  <Button
+                    label="Show all"
+                    variant="ghost"
+                    onPress={() => setFilter("all")}
+                  />
+                ) : undefined
+              }
+            />
+          )
+        }
+        renderItem={({ item: reminder }) => (
+          <View style={styles.row}>
             <View style={styles.rowCopy}>
               <Text
                 style={[
@@ -207,7 +320,9 @@ export default function RemindersScreen() {
                 {repeatLabel(reminder.rrule)
                   ? ` · ${repeatLabel(reminder.rrule)}`
                   : ""}
-                {reminder.linkedEntity ? ` · ${reminder.linkedEntity}` : ""}
+                {reminder.linkedEntity
+                  ? ` · ${linkedLabels[reminder.linkedEntity] ?? reminder.linkedEntity}`
+                  : ""}
               </Text>
               <Text style={styles.rowChannels}>
                 {reminder.channels
@@ -217,7 +332,7 @@ export default function RemindersScreen() {
             </View>
 
             <StatusPill
-              label={reminder.status}
+              label={statusLabels[reminder.status]}
               tone={statusTones[reminder.status]}
             />
 
@@ -225,20 +340,32 @@ export default function RemindersScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Snooze ${reminder.text}`}
-                onPress={() => void snoozeReminder(reminder.id)}
-                hitSlop={10}
+                onPress={() => void snooze(reminder)}
+                disabled={busyId !== null}
+                accessibilityState={{
+                  disabled: busyId !== null,
+                  busy: busyId === reminder.id,
+                }}
+                hitSlop={4}
                 style={({ pressed }) => [
                   styles.action,
                   pressed ? styles.pressed : null,
                 ]}
               >
-                <Text style={styles.actionLabel}>{t("reminders.snooze")}</Text>
+                <Text style={styles.actionLabel}>
+                  {busyId === reminder.id ? "Working…" : t("reminders.snooze")}
+                </Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Delete ${reminder.text}`}
                 onPress={() => remove(reminder)}
-                hitSlop={10}
+                disabled={busyId !== null}
+                accessibilityState={{
+                  disabled: busyId !== null,
+                  busy: busyId === reminder.id,
+                }}
+                hitSlop={4}
                 style={({ pressed }) => [
                   styles.action,
                   pressed ? styles.pressed : null,
@@ -250,10 +377,14 @@ export default function RemindersScreen() {
               </Pressable>
             </View>
           </View>
-        ))
-      )}
+        )}
+      />
 
-      <Card title="ADD REMINDER">
+      <BottomSheet
+        visible={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        title="New reminder"
+      >
         <TextField
           label="Text"
           value={text}
@@ -324,19 +455,8 @@ export default function RemindersScreen() {
           onPress={() => void submit()}
           loading={creating}
         />
-      </Card>
-
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => void refetch()}
-        style={({ pressed }) => [
-          styles.refresh,
-          pressed ? styles.pressed : null,
-        ]}
-      >
-        <Text style={styles.refreshLabel}>Refresh</Text>
-      </Pressable>
-    </Screen>
+      </BottomSheet>
+    </>
   );
 }
 
@@ -379,9 +499,26 @@ const styles = StyleSheet.create({
   rowActions: {
     gap: spacing.sm,
   },
+  addButton: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   action: {
-    paddingVertical: spacing.xs,
+    minHeight: hitTarget,
+    justifyContent: "center",
     paddingHorizontal: spacing.sm,
+  },
+  loading: {
+    minHeight: 120,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  feedback: {
+    color: colors.accent,
+    fontSize: 13,
+    fontWeight: "600",
   },
   actionLabel: {
     color: colors.accent,
@@ -416,7 +553,7 @@ const styles = StyleSheet.create({
   },
   chipActive: {
     borderColor: colors.accent,
-    backgroundColor: "rgba(124, 227, 177, 0.14)",
+    backgroundColor: colors.accentSoft,
   },
   chipLabel: {
     color: colors.text,

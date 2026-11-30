@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "@/i18n";
 import { Button } from "@/components/Button";
@@ -58,8 +58,30 @@ function isValidClock(value: string): boolean {
   return hours <= 23 && minutes <= 59;
 }
 
+function useSavedFlag(): [boolean, () => void] {
+  const [saved, setSaved] = useState(false);
+
+  return [
+    saved,
+    () => {
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    },
+  ];
+}
+
+function SavedHint({ visible }: { visible: boolean }) {
+  return visible ? (
+    <Text accessibilityLiveRegion="polite" style={styles.saved}>
+      Saved.
+    </Text>
+  ) : null;
+}
+
 function statusTone(status: string): PillTone {
-  return status === "ACTIVE" ? "success" : "danger";
+  if (status === "ACTIVE") return "success";
+  if (status === "PENDING") return "warning";
+  return "danger";
 }
 
 interface ToggleRowProps {
@@ -68,6 +90,7 @@ interface ToggleRowProps {
   checked: boolean;
   onChange: (value: boolean) => void;
   role?: "switch" | "checkbox";
+  disabled?: boolean;
 }
 
 function ToggleRow({
@@ -76,15 +99,18 @@ function ToggleRow({
   checked,
   onChange,
   role = "switch",
+  disabled = false,
 }: ToggleRowProps) {
   return (
     <Pressable
       accessibilityRole={role}
-      accessibilityState={{ checked }}
+      accessibilityState={{ checked, disabled, busy: disabled }}
       accessibilityLabel={hint ? `${label}. ${hint}` : label}
+      disabled={disabled}
       onPress={() => onChange(!checked)}
       style={({ pressed }) => [
         styles.toggleRow,
+        disabled ? styles.toggleDisabled : null,
         pressed ? styles.pressed : null,
       ]}
     >
@@ -106,6 +132,7 @@ function IdentitySection({ user }: { user: User }) {
   const [locale, setLocale] = useState(user.locale);
   const [timezone, setTimezone] = useState(user.timezone);
   const [formError, setFormError] = useState<string | null>(null);
+  const [saved, markSaved] = useSavedFlag();
   const [updateMe, { isLoading }] = useUpdateMeMutation();
 
   const trimmedName = name.trim();
@@ -133,6 +160,7 @@ function IdentitySection({ user }: { user: User }) {
     }
     try {
       await updateMe(patch).unwrap();
+      markSaved();
     } catch (e) {
       setFormError(
         apiErrorMessage(e, "Could not save your details. Try again.")
@@ -180,6 +208,7 @@ function IdentitySection({ user }: { user: User }) {
 
       {formError ? <ErrorBanner message={formError} /> : null}
 
+      <SavedHint visible={saved} />
       <Button
         label="Save details"
         onPress={() => void save()}
@@ -197,6 +226,7 @@ function QuietHoursSection({ user }: { user: User }) {
   const [start, setStart] = useState(initial?.start ?? "22:00");
   const [end, setEnd] = useState(initial?.end ?? "07:00");
   const [formError, setFormError] = useState<string | null>(null);
+  const [saved, markSaved] = useSavedFlag();
   const [updateMe, { isLoading }] = useUpdateMeMutation();
 
   const save = async () => {
@@ -215,6 +245,7 @@ function QuietHoursSection({ user }: { user: User }) {
 
     try {
       await updateMe(payload).unwrap();
+      markSaved();
     } catch (e) {
       setFormError(apiErrorMessage(e, "Could not save quiet hours."));
     }
@@ -253,6 +284,7 @@ function QuietHoursSection({ user }: { user: User }) {
         </Text>
       )}
       {formError ? <ErrorBanner message={formError} /> : null}
+      <SavedHint visible={saved} />
       <Button
         label="Save quiet hours"
         onPress={() => void save()}
@@ -266,12 +298,14 @@ function WakePhraseSection({ user }: { user: User }) {
   const initial = toWakePhrase(user.wakePhrase);
   const [phrase, setPhrase] = useState<WakePhrase>(initial);
   const [formError, setFormError] = useState<string | null>(null);
+  const [saved, markSaved] = useSavedFlag();
   const [updateMe, { isLoading }] = useUpdateMeMutation();
 
   const save = async () => {
     setFormError(null);
     try {
       await updateMe({ wakePhrase: phrase }).unwrap();
+      markSaved();
     } catch (e) {
       setFormError(apiErrorMessage(e, "Could not save wake phrase."));
     }
@@ -286,6 +320,7 @@ function WakePhraseSection({ user }: { user: User }) {
         onChange={setPhrase}
       />
       {formError ? <ErrorBanner message={formError} /> : null}
+      <SavedHint visible={saved} />
       <Button
         label="Save wake phrase"
         onPress={() => void save()}
@@ -307,6 +342,7 @@ function NudgesSection({ user }: { user: User }) {
     tasks: initial?.types.tasks ?? true,
   });
   const [formError, setFormError] = useState<string | null>(null);
+  const [saved, markSaved] = useSavedFlag();
   const [updateMe, { isLoading }] = useUpdateMeMutation();
 
   const save = async () => {
@@ -328,6 +364,7 @@ function NudgesSection({ user }: { user: User }) {
 
     try {
       await updateMe(payload).unwrap();
+      markSaved();
     } catch (e) {
       setFormError(apiErrorMessage(e, "Could not save nudge settings."));
     }
@@ -377,6 +414,7 @@ function NudgesSection({ user }: { user: User }) {
         })}
       </View>
       {formError ? <ErrorBanner message={formError} /> : null}
+      <SavedHint visible={saved} />
       <Button
         label="Save nudges"
         onPress={() => void save()}
@@ -389,6 +427,7 @@ function NudgesSection({ user }: { user: User }) {
 function CloudAiSection({ user }: { user: User }) {
   const [on, setOn] = useState(user.cloudAiForDocs);
   const [formError, setFormError] = useState<string | null>(null);
+  const [saved, markSaved] = useSavedFlag();
   const [updateMe, { isLoading }] = useUpdateMeMutation();
   const [updateConsent] = useUpdateConsentMutation();
 
@@ -401,6 +440,7 @@ function CloudAiSection({ user }: { user: User }) {
         granted: on,
         source: "settings-cloud-ai",
       }).unwrap();
+      markSaved();
     } catch (e) {
       setFormError(apiErrorMessage(e, "Could not save this preference."));
     }
@@ -415,6 +455,7 @@ function CloudAiSection({ user }: { user: User }) {
         onChange={setOn}
       />
       {formError ? <ErrorBanner message={formError} /> : null}
+      <SavedHint visible={saved} />
       <Button
         label="Save"
         onPress={() => void save()}
@@ -477,13 +518,18 @@ function ConsentSection() {
         You can withdraw consent at any time. Robo records the change so the
         permission history is auditable.
       </Text>
-      {isLoading ? <Text style={styles.hint}>Loading consents…</Text> : null}
+      {isLoading ? (
+        <View style={styles.inlineLoading}>
+          <ActivityIndicator color={colors.accent} />
+        </View>
+      ) : null}
       {consentOptions.map(option => (
         <ToggleRow
           key={option.kind}
           label={option.label}
           hint={option.hint}
           checked={granted.get(option.kind) ?? false}
+          disabled={saving}
           onChange={value => {
             if (!saving) void setConsent(option.kind, value);
           }}
@@ -537,6 +583,7 @@ function DataSection() {
 }
 
 function DangerSection({ email }: { email: string }) {
+  const [signingOut, setSigningOut] = useState(false);
   const dispatch = useAppDispatch();
   const [deleteAccount, { isLoading }] = useDeleteAccountMutation();
   const [formError, setFormError] = useState<string | null>(null);
@@ -589,7 +636,11 @@ function DangerSection({ email }: { email: string }) {
       <Button
         label="Sign out"
         variant="ghost"
-        onPress={() => void dispatch(signOut())}
+        loading={signingOut}
+        onPress={() => {
+          setSigningOut(true);
+          void dispatch(signOut()).finally(() => setSigningOut(false));
+        }}
       />
       <Button
         label="Delete my account"
@@ -728,6 +779,19 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  toggleDisabled: {
+    opacity: 0.55,
+  },
+  saved: {
+    color: colors.accent,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  inlineLoading: {
+    minHeight: 48,
+    alignItems: "flex-start",
+    justifyContent: "center",
+  },
   toggleLabel: {
     color: colors.text,
     fontSize: 15,
@@ -750,7 +814,7 @@ const styles = StyleSheet.create({
   },
   switchOn: {
     borderColor: colors.accent,
-    backgroundColor: "rgba(124, 227, 177, 0.24)",
+    backgroundColor: colors.accentSoft,
   },
   switchKnob: {
     width: 20,
@@ -777,7 +841,7 @@ const styles = StyleSheet.create({
   },
   typeChipOn: {
     borderColor: colors.accent,
-    backgroundColor: "rgba(124, 227, 177, 0.14)",
+    backgroundColor: colors.accentSoft,
   },
   typeChipLabel: {
     color: colors.text,

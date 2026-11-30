@@ -1,7 +1,8 @@
 import { Redirect, Tabs, router } from "expo-router";
 import * as Notifications from "expo-notifications";
 import { useEffect } from "react";
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useRegisterPushTokenMutation } from "@/api/notifications-api";
 import { useRemindersQuery } from "@/api/reminders-api";
 import {
@@ -15,8 +16,20 @@ import { useTranslation } from "@/i18n";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { colors } from "@/theme";
 
-function Letter({ letter, focused }: { letter: string; focused: boolean }) {
-  return <Text style={[styles.letter, focused ? styles.letterOn : null]}>{letter}</Text>;
+function TabIcon({
+  name,
+  focused,
+}: {
+  name: keyof typeof Ionicons.glyphMap;
+  focused: boolean;
+}) {
+  return (
+    <Ionicons
+      name={name}
+      size={22}
+      color={focused ? colors.accent : colors.textMuted}
+    />
+  );
 }
 
 export default function AppLayout() {
@@ -99,41 +112,67 @@ export default function AppLayout() {
         tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: styles.tabBar,
         tabBarLabelStyle: styles.tabLabel,
+        tabBarHideOnKeyboard: true,
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
           title: t("nav.today"),
-          tabBarIcon: ({ focused }) => <Letter letter="T" focused={focused} />,
+          tabBarIcon: ({ focused }) => (
+            <TabIcon
+              name={focused ? "today" : "today-outline"}
+              focused={focused}
+            />
+          ),
         }}
       />
       <Tabs.Screen
         name="chat"
         options={{
           title: t("nav.chat"),
-          tabBarIcon: ({ focused }) => <Letter letter="C" focused={focused} />,
+          tabBarIcon: ({ focused }) => (
+            <TabIcon
+              name={focused ? "chatbubble-ellipses" : "chatbubble-ellipses-outline"}
+              focused={focused}
+            />
+          ),
         }}
       />
       <Tabs.Screen
         name="tasks"
         options={{
           title: t("nav.tasks"),
-          tabBarIcon: ({ focused }) => <Letter letter="K" focused={focused} />,
+          tabBarIcon: ({ focused }) => (
+            <TabIcon
+              name={focused ? "checkbox" : "checkbox-outline"}
+              focused={focused}
+            />
+          ),
         }}
       />
       <Tabs.Screen
         name="insights"
         options={{
           title: t("nav.insights"),
-          tabBarIcon: ({ focused }) => <Letter letter="I" focused={focused} />,
+          tabBarIcon: ({ focused }) => (
+            <TabIcon
+              name={focused ? "stats-chart" : "stats-chart-outline"}
+              focused={focused}
+            />
+          ),
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
           title: t("nav.settings"),
-          tabBarIcon: ({ focused }) => <Letter letter="S" focused={focused} />,
+          tabBarIcon: ({ focused }) => (
+            <TabIcon
+              name={focused ? "settings" : "settings-outline"}
+              focused={focused}
+            />
+          ),
         }}
       />
 
@@ -160,17 +199,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderTopColor: colors.border,
     borderTopWidth: 1,
+    paddingTop: 6,
+    paddingBottom: 6,
   },
   tabLabel: {
     fontSize: 11,
     fontWeight: "700",
-  },
-  letter: {
-    color: colors.textMuted,
-    fontSize: 15,
-    fontWeight: "800",
-  },
-  letterOn: {
-    color: colors.accent,
   },
 });

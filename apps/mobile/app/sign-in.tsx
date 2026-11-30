@@ -22,9 +22,10 @@ export default function SignInScreen() {
   const {
     control,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isValid },
   } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
+    mode: "onTouched",
     defaultValues: { email: "", password: "" },
   });
 
@@ -46,7 +47,13 @@ export default function SignInScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          onPress={() => router.back()}
+          hitSlop={8}
+          style={styles.backButton}
+        >
           <Text style={styles.back}>Back</Text>
         </Pressable>
         <Text style={styles.kicker}>WELCOME BACK</Text>
@@ -108,9 +115,12 @@ export default function SignInScreen() {
         <Button
           label="Sign in"
           loading={isLoading}
+          disabled={!isValid}
           onPress={handleSubmit(onSubmit)}
         />
         <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Create an account"
           onPress={() => router.replace("/sign-up")}
           style={styles.switchLink}
         >
@@ -128,6 +138,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  backButton: {
+    minHeight: 44,
+    justifyContent: "center",
   },
   back: {
     color: colors.textMuted,
@@ -165,7 +179,8 @@ const styles = StyleSheet.create({
   },
   switchLink: {
     alignItems: "center",
-    paddingVertical: spacing.sm,
+    justifyContent: "center",
+    minHeight: 44,
   },
   switchText: {
     color: colors.textMuted,

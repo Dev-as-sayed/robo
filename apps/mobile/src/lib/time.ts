@@ -3,7 +3,21 @@ const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
 export function toDate(value: string | Date): Date {
-  return value instanceof Date ? value : new Date(value);
+  if (value instanceof Date) return value;
+
+  // A bare "YYYY-MM-DD" is a calendar day, not a UTC instant. Parsing it with
+  // new Date() treats it as UTC midnight, which shifts the label back a day in
+  // negative-offset timezones.
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (dateOnly) {
+    return new Date(
+      Number(dateOnly[1]),
+      Number(dateOnly[2]) - 1,
+      Number(dateOnly[3])
+    );
+  }
+
+  return new Date(value);
 }
 
 export function startOfDay(value: string | Date): Date {

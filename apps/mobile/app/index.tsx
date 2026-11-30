@@ -35,7 +35,7 @@ export default function WelcomeScreen() {
     <Screen>
       <View style={styles.topRow}>
         <Text style={styles.kicker}>STUDY COMPANION</Text>
-        <View style={styles.badge}>
+        <View accessible accessibilityLabel="Beta release" style={styles.badge}>
           <Text style={styles.badgeText}>BETA</Text>
         </View>
       </View>

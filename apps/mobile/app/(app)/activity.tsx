@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useTranslation } from "@/i18n";
 import { Card } from "@/components/Card";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { OptionList, type Option } from "@/components/OptionList";
-import { Screen } from "@/components/Screen";
+import { ListScreen } from "@/components/ListScreen";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { StatusPill, type PillTone } from "@/components/StatusPill";
 import { useActionLogsQuery } from "@/api/activity-api";
@@ -157,6 +158,11 @@ function LogRow({ entry }: { entry: ActionLogEntry }) {
           label={statusLabels[entry.status]}
           tone={statusTones[entry.status]}
         />
+        <Ionicons
+          name={open ? "chevron-up" : "chevron-down"}
+          size={18}
+          color={colors.textMuted}
+        />
       </Pressable>
 
       {hasError ? <Text style={styles.errorText}>{entry.error}</Text> : null}
@@ -212,64 +218,77 @@ export default function ActivityScreen() {
   );
 
   return (
-    <Screen>
-      <ScreenHeader kicker="ACTIVITY" onBack={() => router.back()} />
-
-      <Card title="TOOL ACTIONS">
-        <Text style={styles.caption}>
-          This screen lists tool calls made by the voice and chat agent. Nothing
-          else is logged here, so a fresh account — or a day spent only in the
-          app — legitimately shows an empty timeline.
-        </Text>
-        <OptionList
-          label="Status"
-          value={filter}
-          options={filterOptions}
-          onChange={setFilter}
-        />
-        <OptionList
-          label="How many"
-          value={limit}
-          options={limitOptions}
-          onChange={setLimit}
-        />
-      </Card>
-
-      {isError ? (
-        <ErrorBanner
-          message={
-            typeof error === "string" ? error : "Activity could not be loaded."
-          }
-        />
-      ) : null}
-
-      {isLoading ? (
-        <Text style={styles.muted}>Loading activity…</Text>
-      ) : logs.length === 0 ? (
-        <EmptyState
-          title="No actions logged."
-          body="Ask Robo something in chat — every tool it calls shows up here. The agent has to actually run a tool first."
-        />
-      ) : (
+    <ListScreen
+      data={logs}
+      keyExtractor={entry => entry.id}
+      renderItem={({ item }) => <LogRow entry={item} />}
+      refreshing={isFetching}
+      onRefresh={() => void refetch()}
+      ListHeaderComponent={
         <>
-          {isFetching ? <Text style={styles.muted}>Refreshing…</Text> : null}
-          {logs.map(entry => (
-            <LogRow key={entry.id} entry={entry} />
-          ))}
-        </>
-      )}
+          <ScreenHeader kicker="ACTIVITY" onBack={() => router.back()} />
 
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => void refetch()}
-        style={({ pressed }) => [
-          styles.refresh,
-          pressed ? styles.pressed : null,
-        ]}
-      >
-        <Text style={styles.refreshLabel}>Refresh</Text>
-      </Pressable>
-    </Screen>
+          <Card title="TOOL ACTIONS">
+            <Text style={styles.caption}>
+              This screen lists tool calls made by the voice and chat agent.
+              Nothing else is logged here, so a fresh account — or a day spent
+              only in the app — legitimately shows an empty timeline.
+            </Text>
+            <OptionList
+              label="Status"
+              value={filter}
+              options={filterOptions}
+              onChange={setFilter}
+            />
+            <OptionList
+              label="How many"
+              value={limit}
+              options={limitOptions}
+              onChange={setLimit}
+            />
+          </Card>
+
+          {isError ? (
+            <ErrorBanner
+              message={
+                typeof error === "string"
+                  ? error
+                  : "Activity could not be loaded."
+              }
+              onRetry={() => void refetch()}
+            />
+          ) : null}
+
+          {isFetching && !isLoading ? (
+            <Text style={styles.muted}>Refreshing…</Text>
+          ) : null}
+        </>
+      }
+      ListEmptyComponent={
+        isLoading ? (
+          <View style={styles.loading}>
+            <ActivityIndicator color={colors.accent} />
+          </View>
+        ) : (
+          <EmptyState
+            title="No actions logged."
+            body="Ask Robo something in chat — every tool it calls shows up here. The agent has to actually run a tool first."
+          />
+        )
+      }
+      ListFooterComponent={
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void refetch()}
+          style={({ pressed }) => [
+            styles.refresh,
+            pressed ? styles.pressed : null,
+          ]}
+        >
+          <Text style={styles.refreshLabel}>Refresh</Text>
+        </Pressable>
+      }
+    />
   );
 }
 
@@ -290,6 +309,11 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
     padding: spacing.lg,
+  },
+  loading: {
+    minHeight: 120,
+    alignItems: "center",
+    justifyContent: "center",
   },
   rowHead: {
     flexDirection: "row",
@@ -350,6 +374,8 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   refresh: {
+    minHeight: 44,
+    justifyContent: "center",
     alignItems: "center",
     paddingVertical: spacing.md,
   },

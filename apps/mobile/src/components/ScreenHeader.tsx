@@ -1,52 +1,96 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { colors, spacing } from "@/theme";
+import { Ionicons } from "@expo/vector-icons";
+import { colors, hitTarget, spacing, typography } from "@/theme";
 
 interface ScreenHeaderProps {
   kicker: string;
+  title?: string;
+  subtitle?: string;
   onBack?: () => void;
   right?: ReactNode;
 }
 
-export function ScreenHeader({ kicker, onBack, right }: ScreenHeaderProps) {
+export function ScreenHeader({
+  kicker,
+  title,
+  subtitle,
+  onBack,
+  right,
+}: ScreenHeaderProps) {
   return (
-    <View style={styles.header}>
-      {onBack ? (
-        <Pressable accessibilityRole="button" onPress={onBack} hitSlop={12}>
-          <Text style={styles.back}>Back</Text>
-        </Pressable>
-      ) : (
-        <View style={styles.spacer} />
-      )}
-      <Text style={styles.kicker}>{kicker}</Text>
-      {right ?? <View style={styles.spacer} />}
+    <View style={styles.wrap}>
+      <View style={styles.header}>
+        {onBack ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            onPress={onBack}
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.backButton,
+              pressed ? styles.pressed : null,
+            ]}
+          >
+            <Ionicons name="chevron-back" size={22} color={colors.text} />
+          </Pressable>
+        ) : (
+          <View style={styles.spacer} />
+        )}
+        <Text accessibilityRole="header" style={styles.kicker}>
+          {kicker}
+        </Text>
+        <View style={styles.right}>{right ?? <View style={styles.spacer} />}</View>
+      </View>
+
+      {title ? <Text style={styles.title}>{title}</Text> : null}
+      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  wrap: {
+    gap: spacing.xs,
+  },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: spacing.md,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.md,
+    minHeight: hitTarget,
   },
   kicker: {
+    ...typography.kicker,
     color: colors.accent,
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 2,
+    textAlign: "center",
   },
-  back: {
-    color: colors.textMuted,
-    fontSize: 15,
-    fontWeight: "600",
-    width: 56,
+  backButton: {
+    width: hitTarget,
+    height: hitTarget,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: -spacing.md,
+    borderRadius: hitTarget / 2,
+  },
+  pressed: {
+    backgroundColor: colors.surfaceRaised,
+  },
+  right: {
+    minWidth: hitTarget,
+    alignItems: "flex-end",
   },
   spacer: {
-    width: 56,
+    width: hitTarget,
+  },
+  title: {
+    ...typography.title,
+    color: colors.text,
+    letterSpacing: -0.6,
+    paddingTop: spacing.sm,
+  },
+  subtitle: {
+    ...typography.body,
+    color: colors.textMuted,
   },
 });

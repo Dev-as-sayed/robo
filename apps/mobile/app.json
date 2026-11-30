@@ -10,7 +10,13 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#7CE3B1"
+        }
+      ],
       [
         "expo-image-picker",
         {
@@ -26,7 +32,20 @@
         }
       ],
       "@sentry/react-native",
-      "expo-localization"
+      "expo-localization",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "backgroundColor": "#07111F",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#07111F"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
@@ -42,11 +61,17 @@
         "android.permission.WRITE_CONTACTS",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
-      ]
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#07111F",
+        "monochromeImage": "./assets/notification-icon.png"
+      }
     },
     "web": {
       "bundler": "metro",
-      "output": "static"
+      "output": "static",
+      "favicon": "./assets/favicon.png"
     },
     "extra": {
       "router": {},
@@ -54,6 +79,12 @@
         "projectId": "2c632857-8789-4ed8-9486-078bdd7a45ca"
       }
     },
-    "owner": "amsayed231"
+    "owner": "amsayed231",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#07111F"
+    }
   }
 }

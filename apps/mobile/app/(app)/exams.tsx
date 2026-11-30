@@ -63,6 +63,7 @@ export default function ExamsScreen() {
   const [dailyLimitText, setDailyLimitText] = useState("2");
   const [formError, setFormError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [activating, setActivating] = useState(false);
   const [readinessExamId, setReadinessExamId] = useState<string | null>(null);
 
   const { data, isLoading, isError, error } = useExamsQuery();
@@ -167,10 +168,14 @@ export default function ExamsScreen() {
 
   const activate = async () => {
     if (!selected) return;
+    setActionError(null);
+    setActivating(true);
     try {
       await updateExam({ id: selected.id, status: "active" }).unwrap();
     } catch {
       setActionError(t("exam.could_not_activate"));
+    } finally {
+      setActivating(false);
     }
   };
 
@@ -250,7 +255,11 @@ export default function ExamsScreen() {
         text: "Delete",
         style: "destructive",
         onPress: () => {
-          void deleteExam(exam.id);
+          void deleteExam(exam.id)
+            .unwrap()
+            .catch(() =>
+              setActionError("Robo could not delete that exam. Try again.")
+            );
           if (exam.id === selectedId) {
             setSelectedId(null);
           }
@@ -337,6 +346,7 @@ export default function ExamsScreen() {
             <Button
               label={t("exam.activate_exam")}
               variant="ghost"
+              loading={activating}
               onPress={() => void activate()}
             />
           ) : null}
@@ -419,7 +429,8 @@ export default function ExamsScreen() {
           </View>
 
           {revision && revisionExamId === selected.id ? (
-            <Card title="REVISION">
+            <View style={styles.readiness}>
+              <Text style={styles.listHeading}>Revision</Text>
               <Text style={styles.rowMeta}>{revision.narrative}</Text>
               {revision.nextTask ? (
                 <Text style={styles.rowMeta}>
@@ -431,7 +442,7 @@ export default function ExamsScreen() {
                   {`Weak topics: ${revision.weakTopics.join(", ")}`}
                 </Text>
               ) : null}
-            </Card>
+            </View>
           ) : null}
 
           {readiness && readinessExamId === selected.id ? (
@@ -439,7 +450,11 @@ export default function ExamsScreen() {
               <Text
                 style={styles.rowMeta}
               >{`Preparedness ${preparedness}%`}</Text>
-              <View style={styles.barTrack}>
+              <View
+                accessibilityRole="progressbar"
+                accessibilityValue={{ min: 0, max: 100, now: preparedness }}
+                style={styles.barTrack}
+              >
                 <View style={[styles.barFill, { width: `${preparedness}%` }]} />
               </View>
               {readiness.remainingTopics.length > 0 ? (
@@ -474,7 +489,7 @@ export default function ExamsScreen() {
             />
             <Button
               label="Delete"
-              variant="ghost"
+              variant="danger"
               onPress={() => remove(selected)}
               style={styles.flexAction}
             />

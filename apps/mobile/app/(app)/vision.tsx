@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Image, Linking, StyleSheet, Text, View } from "react-native";
+import { Image, Share, StyleSheet, Text, View } from "react-native";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
@@ -25,31 +25,29 @@ export default function VisionScreen() {
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
   const [explainImage, { isLoading }] = useExplainImageMutation();
 
-  const showPermissionHelp = (message: string) => {
-    Alert.alert("Permission needed", message, [
-      { text: "Not now", style: "cancel" },
-      {
-        text: "Open settings",
-        onPress: () => void Linking.openSettings(),
-      },
-    ]);
-  };
-
   const processAsset = async (asset: ImagePicker.ImagePickerAsset) => {
-    const converted = await ImageManipulator.manipulateAsync(asset.uri, [], {
-      compress: 0.7,
-      format: ImageManipulator.SaveFormat.JPEG,
-      base64: true,
-    });
+    setPreparing(true);
+    try {
+      const converted = await ImageManipulator.manipulateAsync(asset.uri, [], {
+        compress: 0.7,
+        format: ImageManipulator.SaveFormat.JPEG,
+        base64: true,
+      });
 
-    if (!converted.base64) {
-      setFormError("That photo could not be read. Try another one.");
-      return;
+      if (!converted.base64) {
+        setFormError("That photo could not be read. Try another one.");
+        return;
+      }
+
+      setImage({ uri: converted.uri, base64: converted.base64 });
+    } catch {
+      setFormError("That photo could not be prepared. Try another one.");
+    } finally {
+      setPreparing(false);
     }
-
-    setImage({ uri: converted.uri, base64: converted.base64 });
   };
 
   const takePhoto = async () => {
@@ -60,10 +58,9 @@ export default function VisionScreen() {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
 
       if (!permission.granted) {
-        const message =
-          "Camera access is off. Enable it in Settings to photograph formulas.";
-        setFormError(message);
-        showPermissionHelp(message);
+        setFormError(
+          "Camera access is off. Enable it in Settings to photograph formulas."
+        );
         return;
       }
 
@@ -125,7 +122,7 @@ export default function VisionScreen() {
   return (
     <Screen>
       <ScreenHeader
-        kicker="STUDY HELPER"
+        kicker="EXPLAIN A PHOTO"
         onBack={() => router.back()}
       />
 
@@ -148,11 +145,14 @@ export default function VisionScreen() {
         <Button
           label={image ? "Take another photo" : "Take a photo"}
           onPress={() => void takePhoto()}
+          loading={preparing}
+          disabled={preparing}
         />
         <Button
           label="Choose from library"
           variant="ghost"
           onPress={() => void chooseImage()}
+          disabled={preparing}
         />
         <TextField
           label="What should Robo explain?"
@@ -160,19 +160,34 @@ export default function VisionScreen() {
           onChangeText={setQuestion}
           placeholder="Explain step by step"
         />
+        {!image ? (
+          <Text style={styles.muted}>Choose or take a photo first.</Text>
+        ) : null}
         <Button
           label="Explain this photo"
           onPress={() => void explain()}
           loading={isLoading}
-          disabled={!image}
+          disabled={!image || preparing}
+          accessibilityHint={image ? undefined : "Choose or take a photo first."}
         />
       </Card>
 
-      {formError ? <ErrorBanner message={formError} /> : null}
+      {formError ? (
+        <ErrorBanner
+          message={formError}
+          onRetry={() => setFormError(null)}
+          retryLabel="Dismiss"
+        />
+      ) : null}
 
       {answer ? (
         <Card title="ROBO'S EXPLANATION" tone="accent">
           <Text style={styles.answer}>{answer}</Text>
+          <Button
+            label="Share explanation"
+            variant="ghost"
+            onPress={() => void Share.share({ message: answer })}
+          />
           <ReportAnswerButton surface="VISION" responseText={answer} />
         </Card>
       ) : (

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "@/i18n";
 import { Card } from "@/components/Card";
@@ -28,10 +28,10 @@ function describeError(error: unknown): string {
     : "The action could not be updated. Prepare it again.";
 }
 
-function expiryLabel(action: PendingAction): string {
+function expiryLabel(action: PendingAction, now: number): string {
   const seconds = Math.max(
     0,
-    Math.ceil((new Date(action.expiresAt).getTime() - Date.now()) / 1000)
+    Math.ceil((new Date(action.expiresAt).getTime() - now) / 1000)
   );
   const minutes = Math.floor(seconds / 60);
   const rest = String(seconds % 60).padStart(2, "0");
@@ -52,6 +52,18 @@ export default function ApprovalsScreen() {
   );
   const [failed, setFailed] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (actions && actions.length === 0) {
+      setConfirmedUri(null);
+    }
+  }, [actions]);
   const orderedActions = [...(actions ?? [])].sort((left, right) => {
     if (left.id === actionId) return -1;
     if (right.id === actionId) return 1;
@@ -81,6 +93,21 @@ export default function ApprovalsScreen() {
     }
   };
 
+  const askReject = (action: PendingAction): void => {
+    Alert.alert(
+      "Reject this action?",
+      `Robo will discard the prepared ${actionLabels[action.kind].toLowerCase()} for ${action.recipientName}.`,
+      [
+        { text: "Keep it", style: "cancel" },
+        {
+          text: "Reject",
+          style: "destructive",
+          onPress: () => void reject(action),
+        },
+      ]
+    );
+  };
+
   const reject = async (action: PendingAction): Promise<void> => {
     setFailed(null);
     setBusyId(action.id);
@@ -104,9 +131,12 @@ export default function ApprovalsScreen() {
       {isError ? (
         <ErrorBanner
           message={typeof error === "string" ? error : "Approvals could not be loaded."}
+          onRetry={() => void refetch()}
         />
       ) : null}
-      {failed ? <ErrorBanner message={failed} /> : null}
+      {failed ? (
+        <ErrorBanner message={failed} onRetry={() => setFailed(null)} retryLabel="Dismiss" />
+      ) : null}
 
       {confirmedUri ? (
         <Card title="CONFIRMED" tone="accent">
@@ -124,7 +154,9 @@ export default function ApprovalsScreen() {
       ) : null}
 
       {isLoading ? (
-        <Text style={styles.muted}>Loading approvals…</Text>
+        <View style={styles.loading}>
+          <ActivityIndicator color={colors.accent} />
+        </View>
       ) : !actions || actions.length === 0 ? (
         <EmptyState
           title="Nothing waiting for approval."
@@ -132,18 +164,24 @@ export default function ApprovalsScreen() {
         />
       ) : (
         orderedActions.map(action => (
-          <Card key={action.id} title={actionLabels[action.kind].toUpperCase()}>
+          <Card
+            key={action.id}
+            title={actionLabels[action.kind].toUpperCase()}
+            tone={action.id === actionId ? "accent" : "default"}
+          >
             <Text style={styles.recipient}>{action.recipientName}</Text>
             <Text style={styles.muted}>
               {action.recipientPhone ?? action.recipientEmail ?? "No address"}
             </Text>
             {action.body ? <Text style={styles.body}>{action.body}</Text> : null}
-            <Text style={styles.expiry}>{expiryLabel(action)}</Text>
+            <Text style={styles.expiry}>{expiryLabel(action, now)}</Text>
 
             <View style={styles.actions}>
               <Pressable
                 accessibilityRole="button"
-                disabled={busyId === action.id}
+                accessibilityLabel={`Confirm ${actionLabels[action.kind].toLowerCase()} to ${action.recipientName}`}
+                accessibilityState={{ disabled: busyId !== null, busy: busyId === action.id }}
+                disabled={busyId !== null}
                 onPress={() => void confirm(action)}
                 style={({ pressed }) => [
                   styles.confirm,
@@ -152,20 +190,24 @@ export default function ApprovalsScreen() {
                 ]}
               >
                 <Text style={styles.confirmLabel}>
-                  {busyId === action.id ? t("app.loading") : t("app.confirm")}
+                  {busyId === action.id ? "Confirming…" : t("app.confirm")}
                 </Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                disabled={busyId === action.id}
-                onPress={() => void reject(action)}
+                accessibilityLabel={`Reject ${actionLabels[action.kind].toLowerCase()} to ${action.recipientName}`}
+                accessibilityState={{ disabled: busyId !== null, busy: busyId === action.id }}
+                disabled={busyId !== null}
+                onPress={() => askReject(action)}
                 style={({ pressed }) => [
                   styles.reject,
                   busyId === action.id ? styles.disabled : null,
                   pressed ? styles.pressed : null,
                 ]}
               >
-                <Text style={styles.rejectLabel}>Reject</Text>
+                <Text style={styles.rejectLabel}>
+                  {busyId === action.id ? "Rejecting…" : "Reject"}
+                </Text>
               </Pressable>
             </View>
           </Card>
@@ -186,6 +228,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
   },
+  loading: {
+    minHeight: 120,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   body: {
     color: colors.text,
     fontSize: 15,
@@ -205,6 +252,8 @@ const styles = StyleSheet.create({
   },
   confirm: {
     flex: 1,
+    minHeight: 44,
+    justifyContent: "center",
     alignItems: "center",
     backgroundColor: colors.accent,
     borderRadius: radii.sm,
@@ -217,6 +266,8 @@ const styles = StyleSheet.create({
   },
   reject: {
     flex: 1,
+    minHeight: 44,
+    justifyContent: "center",
     alignItems: "center",
     borderWidth: 1,
     borderColor: colors.border,

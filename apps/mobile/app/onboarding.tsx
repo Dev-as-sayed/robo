@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Redirect, useRouter } from "expo-router";
 import { Controller, useForm } from "react-hook-form";
@@ -31,6 +32,7 @@ export default function OnboardingScreen() {
   const dispatch = useAppDispatch();
   const user = useAppSelector(state => state.auth.user);
   const [updateMe, { isLoading, error }] = useUpdateMeMutation();
+  const [editingTimezone, setEditingTimezone] = useState(false);
   const {
     control,
     handleSubmit,
@@ -62,7 +64,7 @@ export default function OnboardingScreen() {
     <Screen>
       <View style={styles.header}>
         <Text style={styles.kicker}>SETUP</Text>
-        <Text style={styles.step}>01 / 01</Text>
+        <Text style={styles.step}>SETUP</Text>
       </View>
 
       <View style={styles.intro}>
@@ -104,13 +106,14 @@ export default function OnboardingScreen() {
             control={control}
             name="locale"
             render={({ field: { onChange, value } }) => (
-              <View style={styles.languages}>
+              <View accessibilityRole="radiogroup" style={styles.languages}>
                 {languages.map(language => {
                   const active = value === language.code;
                   return (
                     <Pressable
                       key={language.code}
                       accessibilityRole="radio"
+                      accessibilityLabel={`${language.label}. ${language.note}`}
                       accessibilityState={{ checked: active }}
                       onPress={() => onChange(language.code)}
                       style={[
@@ -146,21 +149,40 @@ export default function OnboardingScreen() {
           control={control}
           name="timezone"
           render={({ field: { onChange, onBlur, value } }) => (
-            <TextField
-              autoCapitalize="none"
-              autoCorrect={false}
-              label="Time zone"
-              onBlur={onBlur}
-              onChangeText={onChange}
-              placeholder="Asia/Kolkata"
-              value={value}
-              error={errors.timezone?.message}
-            />
+            <View style={styles.timezoneBlock}>
+              <Text style={styles.label}>Time zone</Text>
+              {editingTimezone ? (
+                <>
+                  <TextField
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    label="IANA time zone"
+                    onBlur={onBlur}
+                    onChangeText={onChange}
+                    placeholder="Asia/Kolkata"
+                    value={value}
+                    error={errors.timezone?.message}
+                  />
+                  <Text style={styles.hint}>
+                    Use an IANA name like Asia/Kolkata.
+                  </Text>
+                </>
+              ) : (
+                <View style={styles.timezoneRow}>
+                  <Text style={styles.timezoneValue}>{value}</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Change time zone"
+                    onPress={() => setEditingTimezone(true)}
+                    style={styles.timezoneAction}
+                  >
+                    <Text style={styles.timezoneActionLabel}>Change</Text>
+                  </Pressable>
+                </View>
+              )}
+            </View>
           )}
         />
-        <Text style={styles.hint}>
-          Detected from your device. Use an IANA name like Asia/Kolkata.
-        </Text>
       </View>
 
       <View style={styles.actions}>
@@ -172,6 +194,9 @@ export default function OnboardingScreen() {
         <Pressable onPress={() => router.replace("/(app)")} style={styles.skip}>
           <Text style={styles.skipText}>Skip for now</Text>
         </Pressable>
+        <Text style={styles.hint}>
+          You can add your name and time zone later in Settings.
+        </Text>
       </View>
     </Screen>
   );
@@ -239,7 +264,7 @@ const styles = StyleSheet.create({
   },
   languageActive: {
     borderColor: colors.accent,
-    backgroundColor: "rgba(124, 227, 177, 0.12)",
+    backgroundColor: colors.accentSoft,
   },
   languageLabel: {
     color: colors.text,
@@ -255,6 +280,35 @@ const styles = StyleSheet.create({
   },
   languageNoteActive: {
     color: colors.accent,
+  },
+  timezoneBlock: {
+    gap: spacing.sm,
+  },
+  timezoneRow: {
+    minHeight: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceRaised,
+    paddingHorizontal: spacing.lg,
+  },
+  timezoneValue: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  timezoneAction: {
+    minHeight: 44,
+    justifyContent: "center",
+  },
+  timezoneActionLabel: {
+    color: colors.accent,
+    fontSize: 14,
+    fontWeight: "700",
   },
   hint: {
     color: colors.textMuted,

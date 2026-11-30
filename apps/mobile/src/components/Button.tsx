@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -8,12 +9,17 @@ import {
 } from "react-native";
 import { colors, radii, spacing } from "@/theme";
 
+type ButtonVariant = "primary" | "ghost" | "danger";
+
 interface ButtonProps {
   label: string;
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
-  variant?: "primary" | "ghost";
+  variant?: ButtonVariant;
+  icon?: ReactNode;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -23,6 +29,9 @@ export function Button({
   loading = false,
   disabled = false,
   variant = "primary",
+  icon,
+  accessibilityLabel,
+  accessibilityHint,
   style,
 }: ButtonProps) {
   const isDisabled = disabled || loading;
@@ -30,12 +39,16 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       disabled={isDisabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.base,
-        variant === "primary" ? styles.primary : styles.ghost,
+        variant === "primary" ? styles.primary : null,
+        variant === "ghost" ? styles.ghost : null,
+        variant === "danger" ? styles.danger : null,
         pressed && !isDisabled ? styles.pressed : null,
         isDisabled ? styles.disabled : null,
         style,
@@ -46,14 +59,19 @@ export function Button({
           color={variant === "primary" ? colors.accentInk : colors.text}
         />
       ) : (
-        <Text
-          style={[
-            styles.label,
-            variant === "primary" ? styles.primaryLabel : styles.ghostLabel,
-          ]}
-        >
-          {label}
-        </Text>
+        <>
+          {icon}
+          <Text
+            style={[
+              styles.label,
+              variant === "primary" ? styles.primaryLabel : null,
+              variant === "ghost" ? styles.ghostLabel : null,
+              variant === "danger" ? styles.dangerLabel : null,
+            ]}
+          >
+            {label}
+          </Text>
+        </>
       )}
     </Pressable>
   );
@@ -62,8 +80,10 @@ export function Button({
 const styles = StyleSheet.create({
   base: {
     minHeight: 54,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: spacing.sm,
     borderRadius: radii.md,
     paddingHorizontal: spacing.xl,
   },
@@ -74,6 +94,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: "transparent",
+  },
+  danger: {
+    borderWidth: 1,
+    borderColor: colors.dangerBorder,
+    backgroundColor: colors.dangerSoft,
   },
   pressed: {
     opacity: 0.82,
@@ -91,5 +116,8 @@ const styles = StyleSheet.create({
   },
   ghostLabel: {
     color: colors.text,
+  },
+  dangerLabel: {
+    color: colors.danger,
   },
 });

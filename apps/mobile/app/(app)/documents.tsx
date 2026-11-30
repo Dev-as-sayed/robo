@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   getDocumentAsync,
   type DocumentPickerResult,
@@ -17,13 +17,13 @@ import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
-import { Screen } from "@/components/Screen";
+import { ListScreen } from "@/components/ListScreen";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { StatusPill, type PillTone } from "@/components/StatusPill";
 import { TextField } from "@/components/TextField";
 import { relativeTime } from "@/lib/time";
 import type { DocumentStatus, StudyDocument } from "@/types";
-import { colors, radii, spacing } from "@/theme";
+import { colors, hitTarget, radii, spacing } from "@/theme";
 
 const statusTones: Record<DocumentStatus, PillTone> = {
   pending: "muted",
@@ -45,6 +45,16 @@ const statusLabels: Record<DocumentStatus, string> = {
   embedding: "Indexing",
   indexed: "Ready",
   failed: "Failed",
+};
+
+const mimeLabels: Record<string, string> = {
+  "application/pdf": "PDF",
+  "text/plain": "Text",
+  "text/markdown": "Markdown",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "Word",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "PowerPoint",
+  "image/png": "Image",
+  "image/jpeg": "Image",
 };
 
 const pickerTypes = [
@@ -82,6 +92,7 @@ export default function DocumentsScreen() {
 
   const [subject, setSubject] = useState("");
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadNote, setUploadNote] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -144,6 +155,7 @@ export default function DocumentsScreen() {
         ...(trimmedSubject ? { subject: trimmedSubject } : {}),
       }).unwrap();
       setSubject("");
+      setUploadNote(`${asset.name} uploaded. Indexing now.`);
       void updateConsent({
         kind: "DOCUMENTS",
         granted: true,
@@ -193,130 +205,163 @@ export default function DocumentsScreen() {
     }
   };
 
+  const renderDocument = ({ item: doc }: { item: StudyDocument }) => (
+    <View style={styles.row}>
+      <View style={styles.rowCopy}>
+        <Text style={styles.rowTitle} numberOfLines={2}>
+          {doc.originalName}
+        </Text>
+        <Text style={styles.rowMeta}>
+          {formatSize(doc.size)}
+          {doc.mimeType ? ` · ${mimeLabels[doc.mimeType] ?? "File"}` : ""}
+          {doc.subject ? ` · ${doc.subject}` : ""}
+          {doc.chunkCount > 0 ? ` · ${doc.chunkCount} chunks` : ""}
+          {` · ${relativeTime(doc.createdAt)}`}
+        </Text>
+      </View>
+
+      <StatusPill
+        label={statusLabels[doc.status]}
+        tone={statusTones[doc.status]}
+      />
+
+      <View style={styles.actions}>
+        {doc.status === "failed" || doc.status === "indexed" ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Re-index ${doc.originalName}`}
+            disabled={busyId !== null}
+            onPress={() => void reindex(doc)}
+            style={[
+              styles.actionButton,
+              busyId !== null ? styles.actionDisabled : null,
+            ]}
+          >
+            <Text style={styles.reindex}>
+              {busyId === doc.id
+                ? "Working…"
+                : doc.status === "failed"
+                  ? "Retry"
+                  : "Re-index"}
+            </Text>
+          </Pressable>
+        ) : null}
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Delete ${doc.originalName}`}
+          disabled={busyId !== null}
+          onPress={() => remove(doc)}
+          style={[
+            styles.actionButton,
+            busyId !== null ? styles.actionDisabled : null,
+          ]}
+        >
+          <Text style={styles.remove}>✕</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+
   return (
-    <Screen>
-      <ScreenHeader kicker="NOTES" onBack={() => router.back()} />
+    <ListScreen
+      data={documents}
+      keyExtractor={doc => doc.id}
+      renderItem={renderDocument}
+      extraData={busyId}
+      refreshing={isFetching}
+      onRefresh={() => void refetch()}
+      ListHeaderComponent={
+        <>
+          <ScreenHeader kicker="DOCUMENTS" onBack={() => router.back()} />
 
-      <Card title="EXPLAIN A PHOTO">
-        <Text style={styles.muted}>
-          Snapped a formula or diagram? Robo can read the photo and explain it.
-        </Text>
-        <Button
-          label="Explain a photo"
-          onPress={() => router.push("/vision")}
-        />
-      </Card>
+          <Card title="EXPLAIN A PHOTO">
+            <Text style={styles.muted}>
+              Snapped a formula or diagram? Robo can read the photo and explain it.
+            </Text>
+            <Button
+              label="Explain a photo"
+              onPress={() => router.push("/vision")}
+            />
+          </Card>
 
-      {isError ? (
-        <ErrorBanner
-          message={apiErrorMessage(error, "Your documents could not be loaded.")}
-        />
-      ) : null}
+          {isError ? (
+            <ErrorBanner
+              message={apiErrorMessage(
+                error,
+                "Your documents could not be loaded."
+              )}
+              onRetry={() => void refetch()}
+            />
+          ) : null}
 
-      {uploadError ? <ErrorBanner message={uploadError} /> : null}
-      {actionError ? <ErrorBanner message={actionError} /> : null}
+          {uploadError ? <ErrorBanner message={uploadError} /> : null}
+          {uploadNote ? (
+            <Text accessibilityLiveRegion="polite" style={styles.uploadNote}>
+              {uploadNote}
+            </Text>
+          ) : null}
+          {actionError ? <ErrorBanner message={actionError} /> : null}
 
-      {isLoading ? (
-        <Text style={styles.muted}>Loading documents…</Text>
-      ) : processing ? (
-        <Text style={styles.muted}>
-          {isFetching ? "Checking progress…" : "Robo is indexing your documents."}
-        </Text>
-      ) : null}
-
-      {isLoading ? null : documents.length === 0 ? (
-        <EmptyState
-          title="No documents yet."
-          body="Pick a PDF or text file below to add it to Robo's library."
-        />
-      ) : (
-        <View style={styles.list}>
-          {documents.map(doc => (
-            <View key={doc.id} style={styles.row}>
-              <View style={styles.rowCopy}>
-                <Text style={styles.rowTitle} numberOfLines={2}>
-                  {doc.originalName}
-                </Text>
-                <Text style={styles.rowMeta}>
-                  {formatSize(doc.size)}
-                  {doc.mimeType ? ` · ${doc.mimeType}` : ""}
-                  {doc.subject ? ` · ${doc.subject}` : ""}
-                  {doc.chunkCount > 0 ? ` · ${doc.chunkCount} chunks` : ""}
-                  {` · ${relativeTime(doc.createdAt)}`}
-                </Text>
-              </View>
-
-              <StatusPill
-                label={statusLabels[doc.status]}
-                tone={statusTones[doc.status]}
-              />
-
-              <View style={styles.actions}>
-                {doc.status === "failed" || doc.status === "indexed" ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Re-index ${doc.originalName}`}
-                    disabled={busyId !== null}
-                    onPress={() => void reindex(doc)}
-                    hitSlop={10}
-                  >
-                    <Text style={styles.reindex}>
-                      {busyId === doc.id
-                        ? "Working…"
-                        : doc.status === "failed"
-                          ? "Retry"
-                          : "Re-index"}
-                    </Text>
-                  </Pressable>
-                ) : null}
-
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Delete ${doc.originalName}`}
-                  disabled={busyId !== null}
-                  onPress={() => remove(doc)}
-                  hitSlop={10}
-                >
-                  <Text style={styles.remove}>✕</Text>
-                </Pressable>
-              </View>
-            </View>
-          ))}
-
+          {processing ? (
+            <Text style={styles.muted}>
+              {isFetching
+                ? "Checking progress…"
+                : "Robo is indexing your documents."}
+            </Text>
+          ) : null}
+        </>
+      }
+      ListEmptyComponent={
+        isLoading ? (
+          <View style={styles.loading}>
+            <ActivityIndicator color={colors.accent} />
+          </View>
+        ) : (
+          <EmptyState
+            title="No documents yet."
+            body="Pick a PDF or text file below to add it to Robo's library."
+          />
+        )
+      }
+      ListFooterComponent={
+        <>
           <Text style={styles.caption}>
-            Robo stores the file securely and indexes its text for search.
-            Retry a failed document or re-index one after changing embedding
-            models.
+            Robo stores the file securely and indexes its text for search. Retry
+            a failed document or re-index one after changing embedding models.
           </Text>
-        </View>
-      )}
 
-      <Card title="ADD A DOCUMENT">
-        <TextField
-          label="Subject for the next upload"
-          value={subject}
-          onChangeText={setSubject}
-          placeholder="Biology notes"
-          autoCapitalize="words"
-        />
-        <Button
-          label="Choose file"
-          onPress={() => void chooseFile()}
-          loading={uploading}
-        />
-      </Card>
+          <Card title="ADD A DOCUMENT">
+            <TextField
+              label="Subject (optional)"
+              value={subject}
+              onChangeText={setSubject}
+              placeholder="Biology notes"
+              autoCapitalize="words"
+            />
+            <Text style={styles.caption}>
+              PDF, Word, PowerPoint, text, Markdown, PNG or JPEG. Up to 25 MB.
+            </Text>
+            <Button
+              label="Choose file"
+              onPress={() => void chooseFile()}
+              loading={uploading}
+            />
+          </Card>
 
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => void refetch()}
-        style={({ pressed }) => [
-          styles.refresh,
-          pressed ? styles.pressed : null,
-        ]}
-      >
-        <Text style={styles.refreshLabel}>Refresh</Text>
-      </Pressable>
-    </Screen>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void refetch()}
+            style={({ pressed }) => [
+              styles.refresh,
+              pressed ? styles.pressed : null,
+            ]}
+          >
+            <Text style={styles.refreshLabel}>Refresh</Text>
+          </Pressable>
+        </>
+      }
+    />
   );
 }
 
@@ -361,6 +406,23 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
     gap: spacing.sm,
   },
+  actionButton: {
+    minHeight: hitTarget,
+    justifyContent: "center",
+  },
+  actionDisabled: {
+    opacity: 0.45,
+  },
+  loading: {
+    minHeight: 120,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  uploadNote: {
+    color: colors.accent,
+    fontSize: 13,
+    fontWeight: "600",
+  },
   reindex: {
     color: colors.accent,
     fontSize: 12,
@@ -373,7 +435,8 @@ const styles = StyleSheet.create({
   },
   refresh: {
     alignItems: "center",
-    paddingVertical: spacing.md,
+    justifyContent: "center",
+    minHeight: hitTarget,
   },
   refreshLabel: {
     color: colors.textMuted,

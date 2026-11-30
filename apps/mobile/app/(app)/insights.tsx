@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Card } from "@/components/Card";
 import { EmptyState } from "@/components/EmptyState";
@@ -10,7 +10,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { useSubjectTrendQuery, useSummaryQuery } from "@/api/analytics-api";
 import { useSubjectsQuery } from "@/api/subjects-api";
 import type { AnalyticsRange, AnalyticsSummary } from "@/types";
-import { colors, spacing } from "@/theme";
+import { colors, radii, spacing } from "@/theme";
 
 const rangeOptions: Option<AnalyticsRange>[] = [
   { value: "day", label: "Today" },
@@ -145,21 +145,26 @@ export default function InsightsScreen() {
           message={
             typeof error === "string" ? error : "Insights could not be loaded."
           }
+          onRetry={() => void refetch()}
         />
       ) : null}
 
       {summary ? (
         <>
           <Text style={styles.narrative}>{summary.narrative}</Text>
-          <Text style={styles.caption}>
-            {`Numbers ${rangeTitles[range]}.`}{" "}
-            {isFetching ? "Updating…" : "Counts come from your stored activity."}
-          </Text>
+          <View style={styles.updatingRow}>
+            <Text style={styles.caption}>{`Numbers ${rangeTitles[range]}.`}</Text>
+            {isFetching ? (
+              <ActivityIndicator size="small" color={colors.accent} />
+            ) : null}
+          </View>
         </>
       ) : null}
 
       {isLoading ? (
-        <Text style={styles.muted}>Loading insights…</Text>
+        <View style={styles.loading}>
+          <ActivityIndicator color={colors.accent} />
+        </View>
       ) : !summary ? null : isAllZero(summary) ? (
         <EmptyState
           title="No activity to summarise yet."
@@ -200,9 +205,11 @@ export default function InsightsScreen() {
 
       <Card title="BY SUBJECT">
         {!subjects || subjects.length === 0 ? (
-          <Text style={styles.muted}>
-            Add a subject from study material or chat, then trends appear here.
-          </Text>
+          <EmptyState
+            icon="analytics-outline"
+            title="No subjects yet."
+            body="Add a subject from study material or chat, then trends appear here."
+          />
         ) : (
           <>
             <View style={styles.subjectChips}>
@@ -212,6 +219,7 @@ export default function InsightsScreen() {
                   <Pressable
                     key={subject.id}
                     accessibilityRole="button"
+                    accessibilityState={{ selected }}
                     onPress={() => setSubjectId(selected ? null : subject.id)}
                     style={[styles.subjectChip, selected ? styles.subjectChipOn : null]}
                   >
@@ -291,6 +299,16 @@ const styles = StyleSheet.create({
   muted: {
     color: colors.textMuted,
     fontSize: 14,
+  },
+  updatingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  loading: {
+    minHeight: 120,
+    alignItems: "center",
+    justifyContent: "center",
   },
   caption: {
     color: colors.textMuted,
@@ -376,7 +394,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderWidth: 1,
     borderColor: colors.accent,
-    borderRadius: 12,
+    borderRadius: radii.md,
     paddingVertical: spacing.md,
   },
   studyLinkLabel: {

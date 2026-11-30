@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 import { apiErrorMessage } from "@/api/errors";
 import {
   useGenerateQuizMutation,
@@ -35,6 +36,13 @@ function scoreTone(score: number | null): string {
   return `${score}% · review the topic`;
 }
 
+function scoreLabel(score: number | null): string {
+  if (score === null) return "Not scored yet";
+  if (score >= 80) return "Strong pass";
+  if (score >= 50) return "Keep practising";
+  return "Review the topic";
+}
+
 function AttemptRow({ attempt }: { attempt: QuizAttempt }) {
   const correct = attempt.results.filter(result => result.isCorrect).length;
 
@@ -63,7 +71,8 @@ function QuizRunner({
   const [formError, setFormError] = useState<string | null>(null);
   const { data: attempts } = useQuizAttemptsQuery(quiz.id);
 
-  const complete = Object.keys(answers).length === quiz.questions.length;
+  const answered = Object.keys(answers).length;
+  const complete = answered === quiz.questions.length;
 
   const submit = async () => {
     setFormError(null);
@@ -144,7 +153,11 @@ function QuizRunner({
       {formError ? <ErrorBanner message={formError} /> : null}
       {attempt ? (
         <Card title="RESULT">
-          <Text style={styles.intro}>{scoreTone(attempt.score)}</Text>
+          <Text
+            accessibilityRole="header"
+            style={styles.resultScore}
+          >{`${attempt.score ?? 0}%`}</Text>
+          <Text style={styles.resultLabel}>{scoreLabel(attempt.score)}</Text>
           <Text style={styles.rowMeta}>
             {`${attempt.results.filter(item => item.isCorrect).length}/${
               attempt.results.length
@@ -152,12 +165,20 @@ function QuizRunner({
           </Text>
         </Card>
       ) : (
-        <Button
-          label="Submit answers"
-          onPress={() => void submit()}
-          loading={isLoading}
-          disabled={!complete}
-        />
+        <>
+          <Text style={styles.progress}>
+            {`${answered} of ${quiz.questions.length} answered`}
+          </Text>
+          <Button
+            label="Submit answers"
+            onPress={() => void submit()}
+            loading={isLoading}
+            disabled={!complete}
+            accessibilityHint={
+              complete ? undefined : "Answer every question before submitting."
+            }
+          />
+        </>
       )}
 
       {attempts && attempts.length > 0 ? (
@@ -172,7 +193,8 @@ function QuizRunner({
 }
 
 export default function QuizzesScreen() {
-  const { data: quizzes, isLoading, isError, error } = useQuizzesQuery();
+  const router = useRouter();
+  const { data: quizzes, isLoading, isError, error, refetch } = useQuizzesQuery();
   const [generateQuiz, { isLoading: generating }] = useGenerateQuizMutation();
   const [subject, setSubject] = useState("");
   const [topic, setTopic] = useState("");
@@ -214,10 +236,21 @@ export default function QuizzesScreen() {
 
   return (
     <Screen>
-      <ScreenHeader kicker="QUIZZES" />
+      <ScreenHeader
+        kicker="QUIZZES"
+        onBack={router.canGoBack() ? () => router.back() : undefined}
+      />
+      {isError && !selectedId ? (
+        <ErrorBanner
+          message={apiErrorMessage(error, "Could not load your quizzes.")}
+          onRetry={() => void refetch()}
+        />
+      ) : null}
       {selectedId ? (
         loadingSelected || !selected ? (
-          <Text style={styles.muted}>Loading quiz…</Text>
+          <View style={styles.loading}>
+            <ActivityIndicator color={colors.accent} />
+          </View>
         ) : (
           <QuizRunner quiz={selected} onBack={() => setSelectedId(null)} />
         )
@@ -261,14 +294,10 @@ export default function QuizzesScreen() {
             />
           </Card>
 
-          {isError ? (
-            <ErrorBanner
-              message={apiErrorMessage(error, "Could not load your quizzes.")}
-            />
-          ) : null}
-
           {isLoading ? (
-            <Text style={styles.muted}>Loading quizzes…</Text>
+            <View style={styles.loading}>
+              <ActivityIndicator color={colors.accent} />
+            </View>
           ) : !quizzes || quizzes.length === 0 ? (
             <EmptyState
               title="No quizzes yet."
@@ -323,18 +352,38 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 22,
     fontWeight: "700",
-    paddingHorizontal: spacing.xl,
   },
   muted: {
     color: colors.textMuted,
     fontSize: 14,
-    paddingHorizontal: spacing.xl,
+    lineHeight: 20,
   },
   back: {
     color: colors.accent,
     fontSize: 14,
     fontWeight: "600",
-    paddingHorizontal: spacing.xl,
+    minHeight: 44,
+  },
+  loading: {
+    minHeight: 120,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  resultScore: {
+    color: colors.accent,
+    fontSize: 44,
+    fontWeight: "800",
+    letterSpacing: -1,
+  },
+  resultLabel: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  progress: {
+    color: colors.textMuted,
+    fontSize: 13,
+    fontWeight: "600",
   },
   question: {
     borderTopColor: colors.border,

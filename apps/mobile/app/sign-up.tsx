@@ -22,9 +22,10 @@ export default function SignUpScreen() {
   const {
     control,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isValid },
   } = useForm<RegisterInput>({
     resolver: zodResolver(registerSchema),
+    mode: "onTouched",
     defaultValues: { name: "", email: "", password: "" },
   });
 
@@ -46,7 +47,13 @@ export default function SignUpScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          onPress={() => router.back()}
+          hitSlop={8}
+          style={styles.backButton}
+        >
           <Text style={styles.back}>Back</Text>
         </Pressable>
         <Text style={styles.kicker}>GET STARTED</Text>
@@ -112,6 +119,7 @@ export default function SignUpScreen() {
               onBlur={onBlur}
               onChangeText={onChange}
               placeholder="At least 8 characters"
+              hint="Use at least 8 characters."
               secureTextEntry
               value={value}
               error={errors.password?.message}
@@ -124,9 +132,15 @@ export default function SignUpScreen() {
         <Button
           label="Create account"
           loading={isLoading}
+          disabled={!isValid}
           onPress={handleSubmit(onSubmit)}
         />
+        <Text style={styles.legal}>
+          By creating an account you agree to the Terms and Privacy Policy.
+        </Text>
         <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Sign in to an existing account"
           onPress={() => router.replace("/sign-in")}
           style={styles.switchLink}
         >
@@ -145,6 +159,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  backButton: {
+    minHeight: 44,
+    justifyContent: "center",
+  },
+  legal: {
+    color: colors.textMuted,
+    fontSize: 12,
+    lineHeight: 17,
+    textAlign: "center",
   },
   back: {
     color: colors.textMuted,
@@ -182,7 +206,8 @@ const styles = StyleSheet.create({
   },
   switchLink: {
     alignItems: "center",
-    paddingVertical: spacing.sm,
+    justifyContent: "center",
+    minHeight: 44,
   },
   switchText: {
     color: colors.textMuted,

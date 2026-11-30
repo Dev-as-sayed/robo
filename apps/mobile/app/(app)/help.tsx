@@ -114,7 +114,7 @@ async function openSupport() {
 
 export default function HelpScreen() {
   const router = useRouter();
-  const [openId, setOpenId] = useState<string | null>("reminders");
+  const [openId, setOpenId] = useState<string | null>(null);
 
   return (
     <Screen>
@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: spacing.md,
-    minHeight: 40,
+    minHeight: 44,
   },
   faqQuestion: {
     color: colors.text,

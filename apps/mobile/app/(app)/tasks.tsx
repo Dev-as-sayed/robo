@@ -1,15 +1,18 @@
-import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "@/i18n";
-import { Card } from "@/components/Card";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { OptionList } from "@/components/OptionList";
-import { Screen } from "@/components/Screen";
+import { ListScreen } from "@/components/ListScreen";
+import { BottomSheet } from "@/components/BottomSheet";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { StatusPill, type PillTone } from "@/components/StatusPill";
 import { TextField } from "@/components/TextField";
 import { Button } from "@/components/Button";
+import { apiErrorMessage } from "@/api/errors";
 import {
   useCompleteTodoMutation,
   useCreateTodoMutation,
@@ -26,7 +29,7 @@ import {
   toDate,
 } from "@/lib/time";
 import type { Todo, TodoPriority, TodoStatus } from "@/types";
-import { colors, radii, spacing } from "@/theme";
+import { colors, hitTarget, radii, spacing } from "@/theme";
 
 const priorityTones: Record<TodoPriority, PillTone> = {
   urgent: "danger",
@@ -47,6 +50,8 @@ function bucket(todo: Todo): "today" | "later" | "overdue" | "none" {
 
 export default function TasksScreen() {
   const { t } = useTranslation();
+  const router = useRouter();
+  const params = useLocalSearchParams<{ new?: string }>();
 
   const filters: { value: TodoStatus | "all"; label: string }[] = [
     { value: "pending", label: t("tasks.filter.open") },
@@ -68,13 +73,23 @@ export default function TasksScreen() {
   const [subject, setSubject] = useState("");
   const [priority, setPriority] = useState<TodoPriority>("medium");
   const [formError, setFormError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+
+  useEffect(() => {
+    if (params.new === "1") {
+      setSheetOpen(true);
+      router.setParams({ new: "" });
+    }
+  }, [params.new, router]);
 
   const [createTodo, { isLoading: creating }] = useCreateTodoMutation();
   const [updateTodo] = useUpdateTodoMutation();
   const [completeTodo] = useCompleteTodoMutation();
   const [deleteTodo] = useDeleteTodoMutation();
 
-  const { data, isLoading, isError, error, refetch } = useTodosQuery();
+  const { data, isLoading, isFetching, isError, error, refetch } = useTodosQuery();
 
   const todos = (data ?? []).filter(todo =>
     filter === "all" ? true : todo.status === filter
@@ -114,6 +129,7 @@ export default function TasksScreen() {
         ...(subject.trim() ? { subject: subject.trim() } : {}),
       }).unwrap();
       reset();
+      setSheetOpen(false);
     } catch {
       setFormError("Robo could not save that task. Try again.");
     }
@@ -125,59 +141,135 @@ export default function TasksScreen() {
       {
         text: "Delete",
         style: "destructive",
-        onPress: () => void deleteTodo(todo.id),
+        onPress: () => {
+          setActionError(null);
+          setBusyId(todo.id);
+          void deleteTodo(todo.id)
+            .unwrap()
+            .catch(caught =>
+              setActionError(apiErrorMessage(caught, "Could not delete that task."))
+            )
+            .finally(() => setBusyId(null));
+        },
       },
     ]);
   };
 
+  const toggle = async (todo: Todo, done: boolean) => {
+    setActionError(null);
+    setBusyId(todo.id);
+    try {
+      if (done) {
+        await updateTodo({ id: todo.id, status: "pending" }).unwrap();
+      } else {
+        await completeTodo(todo.id).unwrap();
+      }
+    } catch (caught) {
+      setActionError(
+        apiErrorMessage(caught, "Could not update that task.")
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const priorityLabel = (value: TodoPriority): string =>
+    t(
+      value === "urgent"
+        ? "tasks.priority.urgent"
+        : value === "high"
+          ? "tasks.priority.high"
+          : value === "medium"
+            ? "tasks.priority.medium"
+            : "tasks.priority.low"
+    );
+
   return (
-    <Screen>
-      <ScreenHeader kicker="TASKS" />
+    <>
+      <ListScreen
+        data={todos}
+        keyExtractor={todo => todo.id}
+        extraData={busyId}
+        refreshing={isFetching}
+        onRefresh={() => void refetch()}
+        ListHeaderComponent={
+          <>
+            <ScreenHeader
+              kicker="TASKS"
+              right={
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Add a task"
+                  onPress={() => setSheetOpen(true)}
+                  style={styles.addButton}
+                >
+                  <Ionicons name="add" size={24} color={colors.accent} />
+                </Pressable>
+              }
+            />
 
-      <OptionList
-        label="Show"
-        value={filter}
-        options={filters}
-        onChange={setFilter}
-      />
+            <OptionList
+              label="Show"
+              value={filter}
+              options={filters}
+              onChange={setFilter}
+            />
 
-      {isError ? (
-        <ErrorBanner
-          message={
-            typeof error === "string" ? error : "Tasks could not be loaded."
-          }
-        />
-      ) : null}
-
-      {isLoading ? (
-        <Text style={styles.muted}>Loading tasks…</Text>
-      ) : todos.length === 0 ? (
-        <EmptyState
-          title="Nothing here."
-          body="Add your first task below, or ask Robo in chat."
-        />
-      ) : (
-        todos.map(todo => {
+            {isError ? (
+              <ErrorBanner
+                message={
+                  typeof error === "string" ? error : "Tasks could not be loaded."
+                }
+                onRetry={() => void refetch()}
+              />
+            ) : null}
+            {actionError ? (
+              <ErrorBanner
+                message={actionError}
+                onRetry={() => setActionError(null)}
+                retryLabel="Dismiss"
+              />
+            ) : null}
+          </>
+        }
+        ListEmptyComponent={
+          isLoading ? (
+            <View style={styles.loading}>
+              <ActivityIndicator color={colors.accent} />
+            </View>
+          ) : (
+            <EmptyState
+              title="Nothing here."
+              body="Add your first task with the + button, or ask Robo in chat."
+            />
+          )
+        }
+        renderItem={({ item: todo }) => {
           const done = todo.status === "completed";
           const group = bucket(todo);
 
           return (
-            <View key={todo.id} style={styles.row}>
+            <View style={styles.row}>
               <Pressable
                 accessibilityRole="checkbox"
-                accessibilityState={{ checked: done }}
+                accessibilityState={{
+                  checked: done,
+                  busy: busyId === todo.id,
+                  disabled: busyId !== null,
+                }}
                 accessibilityLabel={
                   done ? `Reopen ${todo.title}` : `Complete ${todo.title}`
                 }
-                onPress={() =>
-                  void (done
-                    ? updateTodo({ id: todo.id, status: "pending" })
-                    : completeTodo(todo.id))
-                }
+                onPress={() => void toggle(todo, done)}
+                disabled={busyId !== null}
                 hitSlop={8}
                 style={[styles.checkbox, done ? styles.checkboxOn : null]}
               >
-                <Text style={styles.checkboxMark}>{done ? "✓" : "○"}</Text>
+                {busyId === todo.id ? (
+                  <ActivityIndicator size="small" color={colors.accent} />
+                ) : (
+                  <Text style={styles.checkboxMark}>{done ? "✓" : "○"}</Text>
+                )}
               </Pressable>
 
               <View style={styles.rowCopy}>
@@ -208,17 +300,23 @@ export default function TasksScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Delete ${todo.title}`}
+                accessibilityState={{ disabled: busyId !== null }}
                 onPress={() => remove(todo)}
-                hitSlop={10}
+                disabled={busyId !== null}
+                style={styles.removeButton}
               >
                 <Text style={styles.remove}>✕</Text>
               </Pressable>
             </View>
           );
-        })
-      )}
+        }}
+      />
 
-      <Card title="NEW TASK">
+      <BottomSheet
+        visible={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        title="New task"
+      >
         <TextField
           label="Title"
           value={title}
@@ -260,30 +358,32 @@ export default function TasksScreen() {
           onPress={() => void submit()}
           loading={creating}
         />
-      </Card>
-
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => void refetch()}
-        style={({ pressed }) => [
-          styles.refresh,
-          pressed ? styles.pressed : null,
-        ]}
-      >
-        <Text style={styles.refreshLabel}>Refresh</Text>
-      </Pressable>
-    </Screen>
+      </BottomSheet>
+    </>
   );
-}
-
-function priorityLabel(value: TodoPriority): string {
-  return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
 const styles = StyleSheet.create({
   muted: {
     color: colors.textMuted,
     fontSize: 14,
+  },
+  loading: {
+    minHeight: 120,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  addButton: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  removeButton: {
+    width: hitTarget,
+    height: hitTarget,
+    alignItems: "center",
+    justifyContent: "center",
   },
   row: {
     flexDirection: "row",
@@ -306,7 +406,7 @@ const styles = StyleSheet.create({
   },
   checkboxOn: {
     borderColor: colors.accent,
-    backgroundColor: "rgba(124, 227, 177, 0.14)",
+    backgroundColor: colors.accentSoft,
   },
   checkboxMark: {
     color: colors.accent,

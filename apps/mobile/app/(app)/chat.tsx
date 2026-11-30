@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  FlatList,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -116,29 +117,79 @@ function ChatCardBlock({
     );
   }
 
-  return (
-    <Pressable
-      accessibilityRole={block.action ? "button" : undefined}
-      accessibilityLabel={block.action?.label}
-      disabled={!block.action}
-      onPress={() => {
-        if (block.action) {
-          router.push(block.action.route as Parameters<typeof router.push>[0]);
-        }
-      }}
-      style={({ pressed }) => [
-        styles.card,
-        pressed && block.action ? styles.cardPressed : null,
-      ]}
-    >
+  const action = block.action;
+
+  const content = (
+    <>
       <Text style={styles.cardTitle}>{block.title}</Text>
       {rows}
-      {block.action ? (
-        <Text style={styles.cardAction}>{block.action.label} →</Text>
-      ) : null}
+      {action ? <Text style={styles.cardAction}>{action.label} →</Text> : null}
+    </>
+  );
+
+  if (!action) {
+    return <View style={styles.card}>{content}</View>;
+  }
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={action.label}
+      onPress={() =>
+        router.push(action.route as Parameters<typeof router.push>[0])
+      }
+      style={({ pressed }) => [
+        styles.card,
+        pressed ? styles.cardPressed : null,
+      ]}
+    >
+      {content}
     </Pressable>
   );
 }
+
+interface MessageRowProps {
+  message: ChatMessage;
+  onOpenCitation: (documentId: string, page?: number) => void;
+}
+
+const MessageRow = memo(function MessageRow({
+  message,
+  onOpenCitation,
+}: MessageRowProps) {
+  return (
+    <View
+      style={[
+        styles.bubble,
+        message.role === "USER" ? styles.bubbleUser : styles.bubbleRobo,
+      ]}
+    >
+      <Text
+        style={[
+          styles.bubbleText,
+          message.role === "USER" ? styles.bubbleTextUser : null,
+        ]}
+      >
+        {message.content}
+      </Text>
+
+      {message.displayContent?.blocks
+        .filter((block): block is CardBlock => block.type === "card")
+        .map((block, blockIndex) => (
+          <ChatCardBlock
+            key={`${message.id}-${blockIndex}`}
+            block={block}
+            messageId={message.id}
+            onOpenCitation={onOpenCitation}
+          />
+        ))}
+
+      {message.role === "ASSISTANT" ? (
+        <ReportAnswerButton surface="CHAT" messageId={message.id} />
+      ) : null}
+    </View>
+  );
+});
 
 const suggestions = [
   "Explain Newton's second law with an example",
@@ -153,7 +204,6 @@ function visibleMessages(messages: ChatMessage[]): ChatMessage[] {
 }
 
 export default function ChatScreen() {
-  const router = useRouter();
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const conversationId = useAppSelector(state => state.chat.conversationId);
@@ -176,7 +226,8 @@ export default function ChatScreen() {
 
   const cancelRef = useRef<ChatStreamHandle | null>(null);
   const streamTextRef = useRef("");
-  const scrollRef = useRef<ScrollView>(null);
+  const listRef = useRef<FlatList<ChatMessage>>(null);
+  const streamTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seededRef = useRef<string | null>(null);
   const preferredConversationRef = useRef<string | null>(null);
   const unmountedRef = useRef(false);
@@ -234,6 +285,54 @@ export default function ChatScreen() {
     void saveConversationId(nextId);
   }, [conversations, conversationId, dispatch, resumeLatest, storageReady]);
 
+  const [getDownloadUrl] = useDocumentDownloadUrlMutation();
+
+  const openCitation = useCallback(
+    async (documentId: string, page?: number) => {
+      setError(null);
+
+      try {
+        const { downloadUrl } = await getDownloadUrl(documentId).unwrap();
+        const url = page ? `${downloadUrl}#page=${page}` : downloadUrl;
+        await Linking.openURL(url);
+      } catch (cause) {
+        setError(apiErrorMessage(cause, "Robo could not open that source."));
+      }
+    },
+    [getDownloadUrl]
+  );
+
+  const clearStreamTimer = useCallback(() => {
+    if (streamTimerRef.current) {
+      clearTimeout(streamTimerRef.current);
+      streamTimerRef.current = null;
+    }
+  }, []);
+
+  /**
+   * Streaming can emit dozens of tokens per second. Re-rendering on every one
+   * made long answers stutter, so tokens are batched into ~50 ms paints.
+   */
+  const queueStreamText = useCallback((token: string) => {
+    streamTextRef.current += token;
+
+    if (streamTimerRef.current) {
+      return;
+    }
+
+    streamTimerRef.current = setTimeout(() => {
+      streamTimerRef.current = null;
+      setStreamText(streamTextRef.current);
+    }, 50);
+  }, []);
+
+  const renderMessage = useCallback(
+    ({ item }: { item: ChatMessage }) => (
+      <MessageRow message={item} onOpenCitation={openCitation} />
+    ),
+    [openCitation]
+  );
+
   useEffect(() => {
     unmountedRef.current = false;
 
@@ -241,26 +340,10 @@ export default function ChatScreen() {
       unmountedRef.current = true;
       cancelRef.current?.();
       cancelRef.current = null;
+      clearStreamTimer();
     };
-  }, []);
+  }, [clearStreamTimer]);
 
-  useEffect(() => {
-    scrollRef.current?.scrollToEnd({ animated: true });
-  }, [thread, streamText]);
-
-  const [getDownloadUrl] = useDocumentDownloadUrlMutation();
-
-  const openCitation = async (documentId: string, page?: number) => {
-    setError(null);
-
-    try {
-      const { downloadUrl } = await getDownloadUrl(documentId).unwrap();
-      const url = page ? `${downloadUrl}#page=${page}` : downloadUrl;
-      await Linking.openURL(url);
-    } catch (cause) {
-      setError(apiErrorMessage(cause, "Robo could not open that source."));
-    }
-  };
 
   const takePartial = (): string => {
     const partial = streamTextRef.current.trim();
@@ -315,39 +398,55 @@ export default function ChatScreen() {
 
     cancelRef.current = null;
 
-    const handle = await startChatStream(
-      {
-        content,
-        ...(conversationId ? { conversationId } : {}),
-      },
-      {
-        onToken: token => {
-          streamTextRef.current += token;
-          setStreamText(streamTextRef.current);
+    let handle: (() => void) | null = null;
+
+    try {
+      handle = await startChatStream(
+        {
+          content,
+          ...(conversationId ? { conversationId } : {}),
         },
-        onDone: result => {
-          cancelRef.current = null;
-          streamTextRef.current = "";
-          setStreamText(null);
-          setThread(prev => [
-            ...prev.filter(message => !message.id.startsWith(PENDING_PREFIX)),
-            result.userMessage,
-            result.assistantMessage,
-          ]);
-          seededRef.current = result.conversation.id;
-          dispatch(setConversationId(result.conversation.id));
-          void saveConversationId(result.conversation.id);
-          void refetchConversations();
-        },
-        onError: message => {
-          cancelRef.current = null;
-          const partial = takePartial();
-          setStreamText(null);
-          appendPartial(partial);
-          setError(message);
-        },
-      }
-    );
+        {
+          onToken: token => {
+            queueStreamText(token);
+          },
+          onDone: result => {
+            cancelRef.current = null;
+            clearStreamTimer();
+            streamTextRef.current = "";
+            setStreamText(null);
+            setThread(prev => [
+              ...prev.filter(message => !message.id.startsWith(PENDING_PREFIX)),
+              result.userMessage,
+              result.assistantMessage,
+            ]);
+            seededRef.current = result.conversation.id;
+            dispatch(setConversationId(result.conversation.id));
+            void saveConversationId(result.conversation.id);
+            void refetchConversations();
+          },
+          onError: message => {
+            cancelRef.current = null;
+            clearStreamTimer();
+            const partial = takePartial();
+            setStreamText(null);
+            appendPartial(partial);
+            setError(message);
+          },
+        }
+      );
+    } catch (caught) {
+      cancelRef.current = null;
+      clearStreamTimer();
+      streamTextRef.current = "";
+      setStreamText(null);
+      setThread(prev => prev.filter(message => !message.id.startsWith(PENDING_PREFIX)));
+      setDraft(content);
+      setError(
+        apiErrorMessage(caught, "Could not reach Robo. Check your connection.")
+      );
+      return;
+    }
 
     if (unmountedRef.current) {
       handle();
@@ -360,6 +459,7 @@ export default function ChatScreen() {
   const stop = () => {
     cancelRef.current?.();
     cancelRef.current = null;
+    clearStreamTimer();
     appendPartial(takePartial());
     setStreamText(null);
   };
@@ -389,14 +489,8 @@ export default function ChatScreen() {
         style={styles.root}
       >
         <View style={styles.header}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.back()}
-            hitSlop={12}
-          >
-            <Text style={styles.headerMuted}>Back</Text>
-          </Pressable>
-          <Text style={styles.headerTitle}>ASK ROBO</Text>
+          <View style={styles.headerSpacer} />
+          <Text accessibilityRole="header" style={styles.headerTitle}>ASK ROBO</Text>
           <View style={styles.headerActions}>
             <Pressable
               accessibilityRole="button"
@@ -465,85 +559,68 @@ export default function ChatScreen() {
           </View>
         ) : null}
 
-        <ScrollView
-          ref={scrollRef}
+        <FlatList
+          ref={listRef}
           style={styles.list}
+          data={thread}
+          keyExtractor={message => message.id}
+          renderItem={renderMessage}
           contentContainerStyle={styles.listContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-        >
-          {error ? <ErrorBanner message={error} /> : null}
-
-          {thread.length === 0 && !isBusy ? (
-            <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>
-                Ask anything you are studying.
-              </Text>
-              <Text style={styles.emptyBody}>
-                Robo answers in short sentences. Voice replies come from the
-                speaker once it is paired.
-              </Text>
-              <View style={styles.suggestions}>
-                {suggestions.map(suggestion => (
-                  <Pressable
-                    key={suggestion}
-                    accessibilityRole="button"
-                    onPress={() => void send(suggestion)}
-                    style={styles.suggestion}
-                  >
-                    <Text style={styles.suggestionText}>{suggestion}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            </View>
-          ) : null}
-
-          {thread.map(message => (
-            <View
-              key={message.id}
-              style={[
-                styles.bubble,
-                message.role === "USER" ? styles.bubbleUser : styles.bubbleRobo,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.bubbleText,
-                  message.role === "USER" ? styles.bubbleTextUser : null,
-                ]}
-              >
-                {message.content}
-              </Text>
-
-              {message.displayContent?.blocks
-                .filter((block): block is CardBlock => block.type === "card")
-                .map((block, blockIndex) => (
-                  <ChatCardBlock
-                    key={`${message.id}-${blockIndex}`}
-                    block={block}
-                    messageId={message.id}
-                    onOpenCitation={(documentId, page) =>
-                      void openCitation(documentId, page)
-                    }
-                  />
-                ))}
-
-              {message.role === "ASSISTANT" ? (
-                <ReportAnswerButton surface="CHAT" messageId={message.id} />
+          initialNumToRender={12}
+          maxToRenderPerBatch={8}
+          windowSize={9}
+          onContentSizeChange={() =>
+            listRef.current?.scrollToEnd({ animated: !isBusy })
+          }
+          ListHeaderComponent={
+            <>
+              {error ? (
+                <ErrorBanner
+                  message={error}
+                  onRetry={() => setError(null)}
+                  retryLabel="Dismiss"
+                />
               ) : null}
-            </View>
-          ))}
 
-          {streamText !== null ? (
-            <View style={[styles.bubble, styles.bubbleRobo]}>
-              {streamText.length === 0 ? (
-                <ActivityIndicator color={colors.accent} size="small" />
-              ) : (
-                <Text style={styles.bubbleText}>{streamText}</Text>
-              )}
-            </View>
-          ) : null}
-        </ScrollView>
+              {thread.length === 0 && !isBusy ? (
+                <View style={styles.empty}>
+                  <Text style={styles.emptyTitle}>
+                    Ask anything you are studying.
+                  </Text>
+                  <Text style={styles.emptyBody}>
+                    Robo answers in short sentences. Voice replies come from the
+                    speaker once it is paired.
+                  </Text>
+                  <View style={styles.suggestions}>
+                    {suggestions.map(suggestion => (
+                      <Pressable
+                        key={suggestion}
+                        accessibilityRole="button"
+                        onPress={() => void send(suggestion)}
+                        style={styles.suggestion}
+                      >
+                        <Text style={styles.suggestionText}>{suggestion}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
+              ) : null}
+            </>
+          }
+          ListFooterComponent={
+            streamText !== null ? (
+              <View style={[styles.bubble, styles.bubbleRobo]}>
+                {streamText.length === 0 ? (
+                  <ActivityIndicator color={colors.accent} size="small" />
+                ) : (
+                  <Text style={styles.bubbleText}>{streamText}</Text>
+                )}
+              </View>
+            ) : null
+          }
+        />
 
         <View style={styles.composer}>
           <TextInput
@@ -556,11 +633,16 @@ export default function ChatScreen() {
             style={styles.input}
             onSubmitEditing={() => void send(draft)}
             returnKeyType="send"
-            blurOnSubmit={false}
-            accessibilityLabel="Message"
+            submitBehavior="submit"
+            accessibilityLabel="Message Robo"
           />
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={isBusy ? "Stop generating" : "Send message"}
+            accessibilityState={{
+              busy: isBusy,
+              disabled: !isBusy && draft.trim().length === 0,
+            }}
             onPress={() => (isBusy ? stop() : void send(draft))}
             disabled={!isBusy && draft.trim().length === 0}
             style={({ pressed }) => [
@@ -594,6 +676,9 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "700",
     letterSpacing: 2,
+  },
+  headerSpacer: {
+    width: 56,
   },
   headerActions: {
     flexDirection: "row",

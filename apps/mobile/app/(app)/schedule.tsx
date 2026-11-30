@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "@/i18n";
 import { useRouter } from "expo-router";
+import { apiErrorMessage } from "@/api/errors";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { EmptyState } from "@/components/EmptyState";
@@ -26,7 +27,7 @@ import {
   startOfDay,
 } from "@/lib/time";
 import type { ScheduleEntry } from "@/types";
-import { colors, radii, spacing } from "@/theme";
+import { colors, hitTarget, radii, spacing } from "@/theme";
 
 interface Section {
   day: string;
@@ -70,6 +71,8 @@ export default function ScheduleScreen() {
   const [teacher, setTeacher] = useState("");
   const [allDay, setAllDay] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useScheduleQuery({
     includeSkipped: true,
@@ -161,20 +164,36 @@ export default function ScheduleScreen() {
     }
   };
 
-  const skip = (entry: ScheduleEntry) => {
-    void addException({
-      id: entry.id,
-      date: isoDate(startOfDay(entry.startAt)),
-    });
+  const skip = async (entry: ScheduleEntry) => {
+    setActionError(null);
+    setBusyId(entry.id);
+    try {
+      await addException({
+        id: entry.id,
+        date: isoDate(startOfDay(entry.startAt)),
+      }).unwrap();
+    } catch (caught) {
+      setActionError(apiErrorMessage(caught, "Could not skip that class."));
+    } finally {
+      setBusyId(null);
+    }
   };
 
-  const undoSkip = (entry: ScheduleEntry) => {
+  const undoSkip = async (entry: ScheduleEntry) => {
     if (!entry.skippedExceptionId) return;
 
-    void removeException({
-      id: entry.id,
-      exceptionId: entry.skippedExceptionId,
-    });
+    setActionError(null);
+    setBusyId(entry.id);
+    try {
+      await removeException({
+        id: entry.id,
+        exceptionId: entry.skippedExceptionId,
+      }).unwrap();
+    } catch (caught) {
+      setActionError(apiErrorMessage(caught, "Could not restore that class."));
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const remove = (entry: ScheduleEntry) => {
@@ -183,7 +202,16 @@ export default function ScheduleScreen() {
       {
         text: "Delete",
         style: "destructive",
-        onPress: () => void deleteSchedule(entry.id),
+        onPress: () => {
+          setActionError(null);
+          setBusyId(entry.id);
+          void deleteSchedule(entry.id)
+            .unwrap()
+            .catch(caught =>
+              setActionError(apiErrorMessage(caught, "Could not delete that entry."))
+            )
+            .finally(() => setBusyId(null));
+        },
       },
     ]);
   };
@@ -197,11 +225,21 @@ export default function ScheduleScreen() {
           message={
             typeof error === "string" ? error : "Schedule could not be loaded."
           }
+          onRetry={() => void refetch()}
+        />
+      ) : null}
+      {actionError ? (
+        <ErrorBanner
+          message={actionError}
+          onRetry={() => setActionError(null)}
+          retryLabel="Dismiss"
         />
       ) : null}
 
       {isLoading ? (
-        <Text style={styles.muted}>Loading schedule…</Text>
+        <View style={styles.loading}>
+          <ActivityIndicator color={colors.accent} />
+        </View>
       ) : sections.length === 0 ? (
         <EmptyState
           title={t("schedule.no_scheduled")}
@@ -251,16 +289,22 @@ export default function ScheduleScreen() {
                         : `Skip ${entry.title}`
                     }
                     onPress={() =>
-                      entry.isSkipped ? undoSkip(entry) : skip(entry)
+                      entry.isSkipped ? void undoSkip(entry) : void skip(entry)
                     }
-                    hitSlop={10}
+                    disabled={busyId !== null}
+                    accessibilityState={{ disabled: busyId !== null, busy: busyId === entry.id }}
+                    hitSlop={4}
                     style={({ pressed }) => [
                       styles.action,
                       pressed ? styles.pressed : null,
                     ]}
                   >
                     <Text style={styles.actionLabel}>
-                      {entry.isSkipped ? t("schedule.undo_skip") : t("schedule.skip")}
+                      {busyId === entry.id
+                        ? "Working…"
+                        : entry.isSkipped
+                          ? t("schedule.undo_skip")
+                          : t("schedule.skip")}
                     </Text>
                   </Pressable>
                   <Pressable
@@ -446,8 +490,14 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   action: {
-    paddingVertical: spacing.xs,
+    minHeight: hitTarget,
+    justifyContent: "center",
     paddingHorizontal: spacing.sm,
+  },
+  loading: {
+    minHeight: 120,
+    alignItems: "center",
+    justifyContent: "center",
   },
   actionLabel: {
     color: colors.accent,
@@ -474,7 +524,7 @@ const styles = StyleSheet.create({
   },
   toggleOn: {
     borderColor: colors.accent,
-    backgroundColor: "rgba(124, 227, 177, 0.14)",
+    backgroundColor: colors.accentSoft,
   },
   toggleKnob: {
     width: 18,

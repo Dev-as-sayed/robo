@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Linking,
   Platform,
@@ -26,7 +27,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { TextField } from "@/components/TextField";
 import type { Contact } from "@/types";
 import { ensurePermissionWithExplanation } from "@/permissions";
-import { colors, radii, spacing } from "@/theme";
+import { colors, hitTarget, radii, spacing } from "@/theme";
 
 const fallbackGroup = "Other";
 
@@ -70,7 +71,7 @@ function preview(contact: Contact): string {
 
 function ContactRow({ contact }: { contact: Contact }) {
   const [linkError, setLinkError] = useState<string | null>(null);
-  const [deleteContact] = useDeleteContactMutation();
+  const [deleteContact, { isLoading: deleting }] = useDeleteContactMutation();
 
   const open = async (message: string, url: string) => {
     setLinkError(null);
@@ -88,7 +89,16 @@ function ContactRow({ contact }: { contact: Contact }) {
       {
         text: "Delete",
         style: "destructive",
-        onPress: () => void deleteContact(contact.id),
+        onPress: () => {
+          setLinkError(null);
+          void deleteContact(contact.id)
+            .unwrap()
+            .catch(cause =>
+              setLinkError(
+                typeof cause === "string" ? cause : "Could not delete that contact."
+              )
+            );
+        },
       },
     ]);
   };
@@ -148,13 +158,14 @@ function ContactRow({ contact }: { contact: Contact }) {
           accessibilityRole="button"
           accessibilityLabel={`Delete ${contact.name}`}
           onPress={remove}
-          hitSlop={10}
+          disabled={deleting}
+          accessibilityState={{ disabled: deleting, busy: deleting }}
           style={({ pressed }) => [
             styles.delete,
             pressed ? styles.pressed : null,
           ]}
         >
-          <Text style={styles.deleteLabel}>✕</Text>
+          <Text style={styles.deleteLabel}>{deleting ? "…" : "✕"}</Text>
         </Pressable>
       </View>
 
@@ -353,11 +364,14 @@ export default function ContactsScreen() {
               ? error
               : "Your contacts could not be loaded."
           }
+          onRetry={() => void refetch()}
         />
       ) : null}
 
       {isLoading ? (
-        <Text style={styles.muted}>Loading contacts…</Text>
+        <View style={styles.loading}>
+          <ActivityIndicator color={colors.accent} />
+        </View>
       ) : contacts.length === 0 ? (
         <EmptyState
           title="No contacts yet."
@@ -373,13 +387,14 @@ export default function ContactsScreen() {
         ))
       )}
 
+      {formError ? <ErrorBanner message={formError} /> : null}
+
       <Card title="ADD FROM PHONE">
         <Text style={styles.muted}>
           Choose one person from your phone&apos;s contact picker. Robo reads
           only that contact, then fills in the form below so you can review it
           before saving.
         </Text>
-        {formError ? <ErrorBanner message={formError} /> : null}
         <Button
           label="Choose from phone"
           variant="ghost"
@@ -421,7 +436,6 @@ export default function ContactsScreen() {
           placeholder="Study group"
           autoCapitalize="words"
         />
-        {formError ? <ErrorBanner message={formError} /> : null}
         <Button
           label="Add contact"
           onPress={() => void submit()}
@@ -447,6 +461,11 @@ const styles = StyleSheet.create({
   muted: {
     color: colors.textMuted,
     fontSize: 14,
+  },
+  loading: {
+    minHeight: 120,
+    alignItems: "center",
+    justifyContent: "center",
   },
   rowWrap: {
     gap: spacing.sm,
@@ -477,7 +496,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   action: {
-    minHeight: 36,
+    minHeight: hitTarget,
     justifyContent: "center",
     borderRadius: radii.sm,
     borderWidth: 1,
@@ -490,7 +509,10 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   delete: {
-    padding: spacing.xs,
+    width: hitTarget,
+    height: hitTarget,
+    alignItems: "center",
+    justifyContent: "center",
   },
   deleteLabel: {
     color: colors.textMuted,

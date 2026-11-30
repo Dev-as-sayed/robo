@@ -1,17 +1,6 @@
 import { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { apiErrorMessage } from "@/api/errors";
 import {
   useDevicesQuery,
@@ -20,10 +9,17 @@ import {
   useRevokeDeviceMutation,
   useUpdateDeviceMutation,
 } from "@/api/devices-api";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { ListScreen } from "@/components/ListScreen";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { StatusPill, type PillTone } from "@/components/StatusPill";
+import { TextField } from "@/components/TextField";
 import { clock, relativeTime } from "@/lib/time";
 import type { Device, DeviceStatus, PairingCode } from "@/types";
-import { colors, radii, spacing } from "@/theme";
+import { colors, hitTarget, spacing } from "@/theme";
 
 const statusLabels: Record<DeviceStatus, string> = {
   ONLINE: "Online",
@@ -32,12 +28,12 @@ const statusLabels: Record<DeviceStatus, string> = {
   REVOKED: "Revoked",
 };
 
-function statusColor(status: DeviceStatus): string {
-  if (status === "ONLINE") return colors.accent;
-  if (status === "PENDING") return colors.warning;
-  if (status === "REVOKED") return colors.danger;
-  return colors.textMuted;
-}
+const statusTones: Record<DeviceStatus, PillTone> = {
+  ONLINE: "success",
+  OFFLINE: "muted",
+  PENDING: "warning",
+  REVOKED: "danger",
+};
 
 function PairingPanel() {
   const [requestCode, { isLoading, error }] = usePairingCodeMutation();
@@ -66,8 +62,7 @@ function PairingPanel() {
 
   if (!pairing) {
     return (
-      <View style={styles.pairPanel}>
-        <Text style={styles.pairTitle}>Add the speaker</Text>
+      <Card title="ADD THE SPEAKER">
         <Text style={styles.pairBody}>
           Put the device in setup mode, then show it a fresh pairing code. The
           code expires in ten minutes.
@@ -77,29 +72,20 @@ function PairingPanel() {
             message={apiErrorMessage(error, "Could not create a pairing code.")}
           />
         ) : null}
-        <Pressable
-          accessibilityRole="button"
+        <Button
+          label="Create pairing code"
           onPress={() => void generate()}
-          style={({ pressed }) => [
-            styles.pairButton,
-            pressed ? styles.pressed : null,
-          ]}
-        >
-          {isLoading ? (
-            <ActivityIndicator color={colors.accentInk} size="small" />
-          ) : (
-            <Text style={styles.pairButtonLabel}>Create pairing code</Text>
-          )}
-        </Pressable>
-      </View>
+          loading={isLoading}
+          accessibilityHint="Generates a ten-minute code to pair a new speaker."
+        />
+      </Card>
     );
   }
 
   const expired = new Date(pairing.expiresAt).getTime() <= Date.now();
 
   return (
-    <View style={styles.pairPanel}>
-      <Text style={styles.pairTitle}>Show this code on the speaker</Text>
+    <Card title="SHOW THIS CODE ON THE SPEAKER" tone="accent">
       <Text style={styles.code}>{pairing.code}</Text>
       <Text style={styles.pairBody}>
         {expired
@@ -108,284 +94,218 @@ function PairingPanel() {
       </Text>
       <Text style={styles.payload}>{pairing.qrPayload}</Text>
       <View style={styles.pairActions}>
-        <Pressable
-          accessibilityRole="button"
+        <Button
+          label="Done"
+          variant="ghost"
           onPress={() => setPairing(null)}
-          style={({ pressed }) => [
-            styles.ghostButton,
-            pressed ? styles.pressed : null,
-          ]}
-        >
-          <Text style={styles.ghostButtonLabel}>Done</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
+          style={styles.flexButton}
+        />
+        <Button
+          label="New code"
           onPress={() => void generate()}
-          style={({ pressed }) => [
-            styles.pairButton,
-            pressed ? styles.pressed : null,
-          ]}
-        >
-          <Text style={styles.pairButtonLabel}>New code</Text>
-        </Pressable>
+          loading={isLoading}
+          style={styles.flexButton}
+        />
       </View>
-    </View>
+    </Card>
   );
 }
 
 function DeviceCard({ device }: { device: Device }) {
   const [updateDevice, { isLoading: isSaving }] = useUpdateDeviceMutation();
-  const [revokeDevice] = useRevokeDeviceMutation();
-  const [factoryReset] = useFactoryResetDeviceMutation();
+  const [revokeDevice, { isLoading: isRevoking }] = useRevokeDeviceMutation();
+  const [factoryReset, { isLoading: isResetting }] = useFactoryResetDeviceMutation();
   const [isRenaming, setIsRenaming] = useState(false);
   const [name, setName] = useState(device.name ?? "");
+  const [error, setError] = useState<string | null>(null);
 
   const saveName = async () => {
     const trimmed = name.trim();
     if (trimmed.length === 0) return;
 
+    setError(null);
     try {
       await updateDevice({ id: device.id, name: trimmed }).unwrap();
       setIsRenaming(false);
-    } catch {
-      // Keep the editor open; the list refresh shows the failure.
+    } catch (cause) {
+      setError(apiErrorMessage(cause, "Could not rename this device."));
     }
   };
 
   const confirmRevoke = () => {
+    Alert.alert("Remove this device?", "It will stop working with your account.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: () => {
+          void revokeDevice(device.id)
+            .unwrap()
+            .catch(cause =>
+              setError(apiErrorMessage(cause, "Could not remove this device."))
+            );
+        },
+      },
+    ]);
+  };
+
+  const confirmFactoryReset = () => {
     Alert.alert(
-      "Remove this device?",
-      "It will stop working with your account.",
+      "Factory reset this device?",
+      "The speaker forgets its Wi-Fi and pairing. You will need to set it up again.",
       [
         { text: "Cancel", style: "cancel" },
         {
-          text: "Remove",
+          text: "Factory reset",
           style: "destructive",
-          onPress: () => void revokeDevice(device.id),
+          onPress: () => {
+            void factoryReset(device.id)
+              .unwrap()
+              .catch(cause =>
+                setError(apiErrorMessage(cause, "Could not reset this device."))
+              );
+          },
         },
       ]
     );
   };
 
+  const busy = isSaving || isRevoking || isResetting;
+
   return (
-    <View style={styles.card}>
-      <View style={styles.cardHead}>
-        <View style={styles.statusDot}>
-          <View
-            style={[
-              styles.statusDotInner,
-              { backgroundColor: statusColor(device.status) },
-            ]}
-          />
-          <Text
-            style={[styles.statusLabel, { color: statusColor(device.status) }]}
-          >
-            {statusLabels[device.status]}
-          </Text>
-        </View>
-        <Text style={styles.lastSeen}>
-          {device.lastSeenAt
-            ? `Seen ${relativeTime(device.lastSeenAt)}`
-            : "Never seen"}
-        </Text>
-      </View>
-
-      {isRenaming ? (
-        <View style={styles.renameRow}>
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            placeholder="Device name"
-            placeholderTextColor={colors.textMuted}
-            maxLength={100}
-            style={styles.renameInput}
-            onSubmitEditing={() => void saveName()}
-          />
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void saveName()}
-            disabled={isSaving}
-            style={({ pressed }) => [
-              styles.ghostButton,
-              pressed ? styles.pressed : null,
-            ]}
-          >
-            <Text style={styles.ghostButtonLabel}>Save</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              setName(device.name ?? "");
-              setIsRenaming(false);
-            }}
-            style={({ pressed }) => [
-              styles.ghostButton,
-              pressed ? styles.pressed : null,
-            ]}
-          >
-            <Text style={styles.ghostButtonLabel}>Cancel</Text>
-          </Pressable>
-        </View>
-      ) : (
-        <Text style={styles.deviceName}>{device.name ?? device.deviceId}</Text>
-      )}
-
+    <Card
+      title={device.name ?? device.deviceId}
+      right={<StatusPill label={statusLabels[device.status]} tone={statusTones[device.status]} />}
+    >
+      <Text style={styles.lastSeen}>
+        {device.lastSeenAt ? `Seen ${relativeTime(device.lastSeenAt)}` : "Never seen"}
+      </Text>
       <Text style={styles.deviceMeta}>
         {device.deviceId}
         {device.firmwareVersion ? ` · fw ${device.firmwareVersion}` : ""}
         {device.locale ? ` · ${device.locale}` : ""}
       </Text>
 
+      {error ? (
+        <ErrorBanner message={error} onRetry={() => setError(null)} retryLabel="Dismiss" />
+      ) : null}
+
+      {isRenaming ? (
+        <View style={styles.renameBlock}>
+          <TextField
+            label="Device name"
+            value={name}
+            onChangeText={setName}
+            maxLength={100}
+            autoFocus
+            onSubmitEditing={() => void saveName()}
+            returnKeyType="done"
+          />
+          <View style={styles.renameActions}>
+            <Button
+              label="Cancel"
+              variant="ghost"
+              disabled={busy}
+              onPress={() => {
+                setName(device.name ?? "");
+                setIsRenaming(false);
+              }}
+              style={styles.flexButton}
+            />
+            <Button
+              label="Save"
+              loading={isSaving}
+              disabled={busy}
+              onPress={() => void saveName()}
+              style={styles.flexButton}
+            />
+          </View>
+        </View>
+      ) : null}
+
       {device.status !== "REVOKED" ? (
         <View style={styles.cardActions}>
+          {!isRenaming ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Rename ${device.name ?? device.deviceId}`}
+              onPress={() => setIsRenaming(true)}
+              disabled={busy}
+              style={({ pressed }) => [styles.textButton, pressed ? styles.pressed : null]}
+            >
+              <Text style={styles.textButtonLabel}>Rename</Text>
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityRole="button"
-            onPress={() => setIsRenaming(true)}
-            style={({ pressed }) => [
-              styles.textButton,
-              pressed ? styles.pressed : null,
-            ]}
-          >
-            <Text style={styles.textButtonLabel}>Rename</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void factoryReset(device.id)}
-            style={({ pressed }) => [
-              styles.textButton,
-              pressed ? styles.pressed : null,
-            ]}
+            accessibilityLabel={`Factory reset ${device.name ?? device.deviceId}`}
+            onPress={confirmFactoryReset}
+            disabled={busy}
+            style={({ pressed }) => [styles.textButton, pressed ? styles.pressed : null]}
           >
             <Text style={styles.textButtonLabel}>Factory reset</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={`Remove ${device.name ?? device.deviceId}`}
             onPress={confirmRevoke}
-            style={({ pressed }) => [
-              styles.textButton,
-              pressed ? styles.pressed : null,
-            ]}
+            disabled={busy}
+            style={({ pressed }) => [styles.textButton, pressed ? styles.pressed : null]}
           >
-            <Text style={[styles.textButtonLabel, styles.danger]}>Remove</Text>
+            <Text style={[styles.textButtonLabel, styles.danger]}>
+              {isRevoking ? "Removing…" : "Remove"}
+            </Text>
           </Pressable>
         </View>
       ) : null}
-    </View>
+    </Card>
   );
 }
 
 export default function DevicesScreen() {
   const router = useRouter();
-  const {
-    data: devices,
-    isLoading,
-    isError,
-    error,
-    refetch,
-    isFetching,
-  } = useDevicesQuery();
+  const { data: devices, isLoading, isError, error, refetch, isFetching } =
+    useDevicesQuery();
 
   return (
-    <SafeAreaView style={styles.root} edges={["top", "bottom"]}>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.back()}
-          hitSlop={12}
-        >
-          <Text style={styles.headerMuted}>Back</Text>
-        </Pressable>
-        <Text style={styles.headerTitle}>DEVICES</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+    <ListScreen
+      data={devices ?? []}
+      keyExtractor={device => device.id}
+      renderItem={({ item }) => <DeviceCard device={item} />}
+      refreshing={isFetching}
+      onRefresh={() => void refetch()}
+      ListHeaderComponent={
+        <>
+          <ScreenHeader kicker="DEVICES" onBack={() => router.back()} />
 
-      <FlatList
-        data={devices ?? []}
-        keyExtractor={device => device.id}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={isFetching}
-            onRefresh={() => void refetch()}
-            tintColor={colors.accent}
-          />
-        }
-        ListHeaderComponent={
-          <View style={styles.listHeader}>
-            {isError ? (
-              <ErrorBanner
-                message={apiErrorMessage(
-                  error,
-                  "Could not load your devices. Pull down to retry."
-                )}
-              />
-            ) : null}
-            <PairingPanel />
+          {isError ? (
+            <ErrorBanner
+              message={apiErrorMessage(error, "Could not load your devices.")}
+              onRetry={() => void refetch()}
+            />
+          ) : null}
+
+          <PairingPanel />
+        </>
+      }
+      ListEmptyComponent={
+        isLoading ? (
+          <View style={styles.loading}>
+            <ActivityIndicator color={colors.accent} />
           </View>
-        }
-        ListEmptyComponent={
-          isLoading ? null : (
-            <Text style={styles.empty}>
-              No devices yet. The pairing code above starts the setup.
-            </Text>
-          )
-        }
-        renderItem={({ item }) => <DeviceCard device={item} />}
-      />
-    </SafeAreaView>
+        ) : (
+          <EmptyState
+            icon="hardware-chip-outline"
+            title="No devices yet."
+            body="The pairing code above starts the setup."
+          />
+        )
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.md,
-  },
-  headerTitle: {
-    color: colors.accent,
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 2,
-  },
-  headerMuted: {
-    color: colors.textMuted,
-    fontSize: 15,
-    fontWeight: "600",
-  },
-  headerSpacer: {
-    width: 44,
-  },
-  listContent: {
-    paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.xxl,
-    gap: spacing.lg,
-  },
-  listHeader: {
-    gap: spacing.md,
-    paddingTop: spacing.md,
-  },
-  pairPanel: {
-    gap: spacing.md,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: "rgba(124, 227, 177, 0.3)",
-    backgroundColor: "rgba(124, 227, 177, 0.08)",
-    padding: spacing.lg,
-  },
-  pairTitle: {
-    color: colors.text,
-    fontSize: 17,
-    fontWeight: "800",
-  },
   pairBody: {
     color: colors.textMuted,
     fontSize: 13,
@@ -405,103 +325,34 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: spacing.md,
   },
-  pairButton: {
-    minHeight: 46,
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: radii.sm,
-    backgroundColor: colors.accent,
-    paddingHorizontal: spacing.lg,
-  },
-  pairButtonLabel: {
-    color: colors.accentInk,
-    fontSize: 15,
-    fontWeight: "800",
-  },
-  ghostButton: {
-    minHeight: 46,
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.lg,
-  },
-  ghostButtonLabel: {
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  pressed: {
-    opacity: 0.82,
-  },
-  card: {
-    gap: spacing.sm,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    padding: spacing.lg,
-  },
-  cardHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.md,
-  },
-  statusDot: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  statusDotInner: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  statusLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 0.3,
+  flexButton: {
+    flex: 1,
   },
   lastSeen: {
     color: colors.textMuted,
     fontSize: 12,
-  },
-  deviceName: {
-    color: colors.text,
-    fontSize: 17,
-    fontWeight: "700",
   },
   deviceMeta: {
     color: colors.textMuted,
     fontSize: 12,
     lineHeight: 18,
   },
-  renameRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
+  renameBlock: {
+    gap: spacing.md,
   },
-  renameInput: {
-    flex: 1,
-    minHeight: 46,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceRaised,
-    color: colors.text,
-    fontSize: 15,
-    paddingHorizontal: spacing.md,
+  renameActions: {
+    flexDirection: "row",
+    gap: spacing.md,
   },
   cardActions: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: spacing.lg,
-    paddingTop: spacing.sm,
+    paddingTop: spacing.xs,
   },
   textButton: {
-    paddingVertical: spacing.xs,
+    minHeight: hitTarget,
+    justifyContent: "center",
   },
   textButtonLabel: {
     color: colors.accent,
@@ -511,9 +362,12 @@ const styles = StyleSheet.create({
   danger: {
     color: colors.danger,
   },
-  empty: {
-    color: colors.textMuted,
-    fontSize: 14,
-    lineHeight: 21,
+  loading: {
+    minHeight: 120,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pressed: {
+    opacity: 0.7,
   },
 });

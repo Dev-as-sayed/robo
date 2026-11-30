@@ -1,12 +1,12 @@
 import { StyleSheet, Text, View } from "react-native";
-import { radii, spacing } from "@/theme";
+import { colors, radii, spacing } from "@/theme";
 
 const tones = {
-  success: "#7CE3B1",
-  warning: "#F2C46D",
-  danger: "#FF7A7A",
-  muted: "#93A4B8",
-  accentInk: "#042116",
+  success: colors.accentStrong,
+  accent: colors.accent,
+  warning: colors.warning,
+  danger: colors.danger,
+  muted: colors.textMuted,
 } as const;
 
 export type PillTone = keyof typeof tones;
@@ -18,14 +18,18 @@ export function StatusPill({
   label: string;
   tone?: PillTone;
 }) {
+  const color = tones[tone];
+
   return (
     <View
       style={[
         styles.pill,
-        { borderColor: tones[tone], backgroundColor: `${tones[tone]}1A` },
+        { borderColor: `${color}66`, backgroundColor: `${color}1A` },
       ]}
     >
-      <Text style={[styles.label, { color: tones[tone] }]}>{label}</Text>
+      <Text style={[styles.label, { color }]} numberOfLines={1}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -36,7 +40,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     borderWidth: 1,
     paddingHorizontal: spacing.md,
-    paddingVertical: 2,
+    paddingVertical: 3,
   },
   label: {
     fontSize: 11,

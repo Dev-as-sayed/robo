@@ -15,7 +15,7 @@ export default function NotFoundScreen() {
         <Text style={styles.body}>
           The link may be old, or the room moved. Head back to the start.
         </Text>
-        <Button label="Go home" onPress={() => router.replace("/")} />
+        <Button label="Go home" onPress={() => router.canGoBack() ? router.back() : router.replace("/")} />
       </View>
     </Screen>
   );

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 import { apiErrorMessage } from "@/api/errors";
 import {
   useCreateMemoryMutation,
@@ -16,7 +17,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { StatusPill, type PillTone } from "@/components/StatusPill";
 import { TextField } from "@/components/TextField";
 import type { Memory, MemoryCategory } from "@/types";
-import { colors, spacing } from "@/theme";
+import { colors, hitTarget, spacing } from "@/theme";
 
 const categoryOptions: { value: MemoryCategory; label: string }[] = [
   { value: "general", label: "General" },
@@ -26,8 +27,12 @@ const categoryOptions: { value: MemoryCategory; label: string }[] = [
   { value: "study", label: "Study" },
 ];
 
+const categoryLabels = Object.fromEntries(
+  categoryOptions.map(option => [option.value, option.label])
+) as Record<MemoryCategory, string>;
+
 const categoryTones: Record<string, PillTone> = {
-  preference: "accentInk",
+  preference: "accent",
   fact: "muted",
   goal: "success",
   study: "warning",
@@ -36,6 +41,7 @@ const categoryTones: Record<string, PillTone> = {
 
 function MemoryRow({ memory }: { memory: Memory }) {
   const [deleteMemory, { isLoading }] = useDeleteMemoryMutation();
+  const [error, setError] = useState<string | null>(null);
 
   const remove = () => {
     Alert.alert("Forget memory", memory.content, [
@@ -43,7 +49,14 @@ function MemoryRow({ memory }: { memory: Memory }) {
       {
         text: "Forget",
         style: "destructive",
-        onPress: () => void deleteMemory(memory.id),
+        onPress: () => {
+          setError(null);
+          void deleteMemory(memory.id)
+            .unwrap()
+            .catch(cause =>
+              setError(apiErrorMessage(cause, "Could not forget this memory."))
+            );
+        },
       },
     ]);
   };
@@ -53,28 +66,35 @@ function MemoryRow({ memory }: { memory: Memory }) {
       <View style={styles.rowCopy}>
         <View style={styles.rowHead}>
           <StatusPill
-            label={memory.category}
+            label={categoryLabels[memory.category] ?? memory.category}
             tone={categoryTones[memory.category] ?? "muted"}
           />
         </View>
         <Text style={styles.rowTitle}>{memory.content}</Text>
+        {error ? <ErrorBanner message={error} onRetry={() => setError(null)} retryLabel="Dismiss" /> : null}
       </View>
-      <Button
-        label="Forget"
-        variant="ghost"
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Forget memory: ${memory.content}`}
+        accessibilityState={{ disabled: isLoading, busy: isLoading }}
+        disabled={isLoading}
         onPress={remove}
-        loading={isLoading}
-      />
+        style={({ pressed }) => [styles.forget, pressed ? styles.pressed : null]}
+      >
+        <Text style={styles.forgetLabel}>{isLoading ? "Forgetting…" : "Forget"}</Text>
+      </Pressable>
     </View>
   );
 }
 
 export default function MemoriesScreen() {
-  const { data, isLoading, isError, error } = useMemoriesQuery();
+  const router = useRouter();
+  const { data, isLoading, isError, error, refetch } = useMemoriesQuery();
   const [createMemory, { isLoading: saving }] = useCreateMemoryMutation();
   const [content, setContent] = useState("");
   const [category, setCategory] = useState<MemoryCategory>("general");
   const [formError, setFormError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
 
   const save = async () => {
     setFormError(null);
@@ -87,14 +107,19 @@ export default function MemoriesScreen() {
       await createMemory({ content: content.trim(), category }).unwrap();
       setContent("");
       setCategory("general");
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
     } catch (e) {
       setFormError(apiErrorMessage(e, "Robo could not save that memory."));
     }
   };
 
   return (
-    <Screen>
-      <ScreenHeader kicker="MEMORY" />
+    <Screen refreshing={isLoading} onRefresh={() => void refetch()}>
+      <ScreenHeader
+        kicker="MEMORY"
+        onBack={router.canGoBack() ? () => router.back() : undefined}
+      />
       <Text style={styles.intro}>What Robo remembers</Text>
       <Text style={styles.muted}>
         Preferences, goals and study details you asked Robo to keep.
@@ -116,6 +141,7 @@ export default function MemoriesScreen() {
           onChange={value => setCategory(value as MemoryCategory)}
         />
         {formError ? <ErrorBanner message={formError} /> : null}
+        {saved ? <Text style={styles.saved}>Memory saved.</Text> : null}
         <Button
           label="Save memory"
           onPress={() => void save()}
@@ -126,11 +152,14 @@ export default function MemoriesScreen() {
       {isError ? (
         <ErrorBanner
           message={apiErrorMessage(error, "Could not load your memories.")}
+          onRetry={() => void refetch()}
         />
       ) : null}
 
       {isLoading ? (
-        <Text style={styles.muted}>Loading memories…</Text>
+        <View style={styles.loading}>
+          <ActivityIndicator color={colors.accent} />
+        </View>
       ) : !data || data.length === 0 ? (
         <EmptyState
           title="Nothing saved yet."
@@ -152,12 +181,34 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 22,
     fontWeight: "700",
-    paddingHorizontal: spacing.xl,
   },
   muted: {
     color: colors.textMuted,
     fontSize: 14,
-    paddingHorizontal: spacing.xl,
+    lineHeight: 20,
+  },
+  saved: {
+    color: colors.accent,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  loading: {
+    minHeight: 120,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  forget: {
+    minHeight: hitTarget,
+    justifyContent: "center",
+    paddingHorizontal: spacing.sm,
+  },
+  forgetLabel: {
+    color: colors.danger,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  pressed: {
+    opacity: 0.7,
   },
   row: {
     alignItems: "flex-start",

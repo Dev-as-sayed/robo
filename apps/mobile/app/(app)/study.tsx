@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Card } from "@/components/Card";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { Screen } from "@/components/Screen";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { TextField } from "@/components/TextField";
 import {
   useActiveSessionQuery,
   useEndSessionMutation,
@@ -20,9 +21,17 @@ import {
   openFocusSettings,
   promptForDoNotDisturb,
 } from "@/study/focus";
-import { colors, radii, spacing } from "@/theme";
+import { formatDayTime } from "@/lib/time";
+import { colors, hitTarget, radii, spacing } from "@/theme";
 
 const PLAN_OPTIONS = [25, 45, 60];
+
+const statusLabels: Record<string, string> = {
+  active: "In progress",
+  paused: "Paused",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
 const POMODORO_FOCUS_MINUTES = 25;
 const POMODORO_BREAK_MINUTES = 5;
 
@@ -52,7 +61,7 @@ function describeError(error: unknown): string {
 
 export default function StudyScreen() {
   const router = useRouter();
-  const { data: active, isError, error, refetch } = useActiveSessionQuery();
+  const { data: active, isLoading: loadingActive, isError, error, refetch } = useActiveSessionQuery();
   const { data: sessions } = useSessionsQuery();
   const [startSession, startState] = useStartSessionMutation();
   const [pauseSession] = usePauseSessionMutation();
@@ -120,12 +129,29 @@ export default function StudyScreen() {
       : null;
 
   const togglePomodoro = (): void => {
-    setPomodoro(current => {
-      if (!current) {
-        setPlanned(POMODORO_FOCUS_MINUTES);
-      }
-      return !current;
-    });
+    const next = !pomodoro;
+    setPomodoro(next);
+    if (next) {
+      setPlanned(POMODORO_FOCUS_MINUTES);
+    }
+  };
+
+  const confirmEnd = (): void => {
+    if (!active) return;
+
+    const minutes = Math.max(1, Math.round(elapsed / 60));
+    Alert.alert(
+      "End this session?",
+      `${minutes} minute${minutes === 1 ? "" : "s"} will be recorded.`,
+      [
+        { text: "Keep studying", style: "cancel" },
+        {
+          text: "End session",
+          style: "destructive",
+          onPress: () => void end(),
+        },
+      ]
+    );
   };
 
   const start = async (): Promise<void> => {
@@ -192,11 +218,18 @@ export default function StudyScreen() {
       {isError ? (
         <ErrorBanner
           message={typeof error === "string" ? error : "The session could not be loaded."}
+          onRetry={() => void refetch()}
         />
       ) : null}
-      {actionError ? <ErrorBanner message={actionError} /> : null}
+      {actionError ? (
+        <ErrorBanner message={actionError} onRetry={() => setActionError(null)} retryLabel="Dismiss" />
+      ) : null}
 
-      {active ? (
+      {loadingActive ? (
+        <View style={styles.loading}>
+          <ActivityIndicator color={colors.accent} />
+        </View>
+      ) : active ? (
         <>
           <Card title="CURRENT SESSION" tone="accent">
             <Text style={styles.subject}>
@@ -238,7 +271,8 @@ export default function StudyScreen() {
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => void end()}
+                accessibilityLabel="End study session"
+                onPress={confirmEnd}
                 style={({ pressed }) => [
                   styles.button,
                   styles.buttonEnd,
@@ -282,14 +316,12 @@ export default function StudyScreen() {
         </>
       ) : (
         <Card title="START A SESSION">
-          <Text style={styles.label}>Subject (optional)</Text>
-          <TextInput
+          <TextField
+            label="Subject (optional)"
             value={subject}
             onChangeText={setSubject}
             placeholder="e.g. Calculus"
-            placeholderTextColor={colors.textMuted}
             maxLength={100}
-            style={styles.input}
           />
 
           <Text style={styles.label}>Planned time</Text>
@@ -299,7 +331,8 @@ export default function StudyScreen() {
               return (
                 <Pressable
                   key={minutes}
-                  accessibilityRole="button"
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selected }}
                   onPress={() => setPlanned(selected ? null : minutes)}
                   style={[styles.chip, selected ? styles.chipOn : null]}
                 >
@@ -312,7 +345,8 @@ export default function StudyScreen() {
           </View>
 
           <Pressable
-            accessibilityRole="button"
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: pomodoro }}
             onPress={togglePomodoro}
             style={[styles.chip, styles.pomodoroChip, pomodoro ? styles.chipOn : null]}
           >
@@ -331,6 +365,7 @@ export default function StudyScreen() {
 
           <Pressable
             accessibilityRole="button"
+            accessibilityState={{ disabled: startState.isLoading, busy: startState.isLoading }}
             disabled={startState.isLoading}
             onPress={() => void start()}
             style={({ pressed }) => [
@@ -361,8 +396,8 @@ export default function StudyScreen() {
                   {result.session.subject ?? "Study session"}
                 </Text>
                 <Text style={styles.historyMeta}>
-                  {new Date(result.session.startedAt).toLocaleDateString()} ·{" "}
-                  {result.session.status}
+                  {formatDayTime(result.session.startedAt)} ·{" "}
+                  {statusLabels[result.session.status] ?? result.session.status}
                 </Text>
               </View>
               <Text style={styles.historyMinutes}>{result.studyMinutes} min</Text>
@@ -399,15 +434,10 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     textTransform: "uppercase",
   },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.md,
-    backgroundColor: colors.background,
-    color: colors.text,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    fontSize: 15,
+  loading: {
+    minHeight: 160,
+    alignItems: "center",
+    justifyContent: "center",
   },
   chips: {
     flexDirection: "row",
@@ -457,10 +487,12 @@ const styles = StyleSheet.create({
   },
   button: {
     flex: 1,
+    minHeight: hitTarget,
+    justifyContent: "center",
+    alignItems: "center",
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radii.sm,
-    alignItems: "center",
     paddingVertical: spacing.md,
   },
   buttonEnd: {
