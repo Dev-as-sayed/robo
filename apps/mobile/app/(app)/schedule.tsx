@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
-import { t } from "@/i18n";
+import { useTranslation } from "@/i18n";
 import { useRouter } from "expo-router";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
@@ -58,6 +58,7 @@ function groupByDay(entries: ScheduleEntry[]): Section[] {
 
 export default function ScheduleScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");

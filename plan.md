@@ -1,122 +1,130 @@
-# Mobile v1 Completion Plan
+# Server + App Completion Plan (No Production)
 
-## Scope Decisions
+- **Date:** 2026-11-01
+- **Scope:** `apps/server`, `packages/shared`, `apps/mobile`, local services and development builds.
+- **Estimate:** 27–38 developer-days. One developer: 6–8 weeks. Two developers: ~4 weeks.
+- **Rule:** no production infrastructure, deployment, store, legal, beta or firmware work in this plan. Production-domain placeholders in `eas.json` stay untouched.
 
-- **APP-02:** Descope QR/BLE/Wi-Fi provisioning for v1. Keep the pairing code, device list/status, rename, revoke and reset flows. Record the descope in `todo.md`, `report.md` and any external FRD.
-- **Voice-note input:** Descope for v1. Close APP-04 as text-chat only and document the gap.
-- **i18n:** Full English and Hindi static UI translation, with RTL-ready layouts. Do not ship an RTL locale. AI-generated message content is not translated.
-- **Verification target:** Android physical device using an EAS development build and a production build.
+## Assumptions
 
-## Inputs Required
+- PostgreSQL, Redis, Qdrant, MinIO, Ollama, STT and TTS run locally through `scripts/services/` or the operator's native installs.
+- Development provider keys exist for Gemini, Groq and OpenRouter. These are local/dev secrets, not production credentials.
+- The mobile app targets the local server through a LAN `EXPO_PUBLIC_API_URL`, not the placeholder `api.robo.ai` hosts.
+- An EAS development build and a physical Android device are available. Push verification uses development FCM credentials only.
+- Existing server tests (57 files / 325 tests) remain the baseline.
 
-- Production HTTPS API base URL.
-- EAS signing credentials and Android FCM V1 push credentials.
-- Test account for authenticated Maestro flows.
-- Three to five closed-alpha testers.
+## Out of Scope
 
-## Acceptance Checklist
+- VPS, DNS, TLS, secret manager, production deployment.
+- Production EAS/FCM credentials, store listing, Play Console, legal review, pricing, alpha/beta programs.
+- Hardware procurement, firmware, wake word, device audio, OTA, LVGL, enclosure, sensors. A classic-ESP32 firmware scaffold now exists under `firmware/`; its build/device verification is tracked separately in `todo.md` R1.5/R2.4 and is not part of this plan.
+- Voice confirmation on the device and barge-in (firmware implementation exists but is unbuilt/unverified).
+- All R6 advanced items.
 
-| Item                            | Phase      | Verification                                                              |
-| ------------------------------- | ---------- | ------------------------------------------------------------------------- |
-| APP-02 provisioning             | Descoped   | `todo.md` and `report.md` record the v1 descope; no QR/BLE code is added.  |
-| Voice-note input                | Descoped   | APP-04 is text-only and the gap is recorded.                              |
-| Production API URL              | 1          | Production EAS env uses HTTPS; release check rejects missing/localhost.   |
-| EAS development build and FCM   | 1, 7       | Development build installs on Android; push credentials are valid.        |
-| Push registration and routing   | 7          | Foreground/background/killed delivery, cold start and sign-out revocation. |
-| Schedule edit/exceptions/undo   | 2          | Server tests pass; skipped entries vanish and Undo restores them.          |
-| Home next class and draft exams | 2          | Tomorrow’s class and a draft exam appear without activation.              |
-| Persisted exam plans            | 3          | GET-plan tests pass; plan survives reload and chat deep link.              |
-| Chat history and streaming      | 4          | Reload restores history; stop/error/timeout paths are usable on-device.    |
-| Citations and confirmations     | 4          | Citation opens the document/page; confirmation opens the pending action.   |
-| Vision camera                   | 5          | Camera capture and upload work on the physical device.                    |
-| Document status                 | 5          | Status advances without manual refresh and stops on terminal states.      |
-| Settings auth refresh           | 5          | Name and language changes update UI immediately.                          |
-| i18n and RTL                    | 6          | English/Hindi switch is complete; forced-RTL smoke test passes.           |
-| Closed alpha                    | 7          | No open P0/P1 findings.                                                    |
+## Phase 1 — Development Loop and Mobile Verification (5–7 days)
 
-## Phase 1 — Release Config and Device Build
+- [ ] Start local services and verify server health, database migrations and AI provider calls.
+- [ ] Point the mobile dev environment at the LAN API URL.
+- [ ] Build and install an EAS development client on Android.
+- [ ] Verify auth: sign-in, refresh, logout, session restore.
+- [ ] Verify chat: SSE streaming, stop/error/timeout, history restore, tappable citations, confirmation cards.
+- [ ] Verify Home: next class across days, draft and active exam countdown, inline task completion.
+- [ ] Verify Schedule: create, edit, save/cancel, per-day Skip, Undo, delete.
+- [ ] Verify exams: generate plan, approve, recalculate, reload, `?examId=` deep link.
+- [ ] Verify push registration, foreground/background/killed delivery, cold-start routing and sign-out revocation using dev FCM.
+- [ ] Verify contacts picker, camera capture, WebSocket reconnect and Android 16 edge-to-edge behavior.
+- [ ] Run the existing Maestro smoke and sign-in flows.
+- [ ] Add Maestro flows for schedule edit/undo, exam-plan reload, chat history and citations.
+- [ ] Fix any runtime defects found; update `todo.md` only after the check is demonstrated.
 
-**Estimate:** 1–2 days plus build time
+**Closes:** APP-20, APP-04, APP-03, APP-06, APP-07, APP-23, X.2 Maestro, and the mobile-audit development-build/Maestro items.
 
-- [ ] Configure Android signing credentials and FCM V1 push credentials in EAS.
-- [ ] Build and install the EAS development client on the physical Android device.
+**Exit:** all code-complete mobile items are verified on a development build; no production URL is required.
 
-**Exit criteria:** The authenticated app launches against the deployed API; `expo config`, mobile typecheck, lint and Prettier pass.
+## Phase 2 — i18n and RTL Readiness (3–4 days)
 
-## Phase 6 — i18n and RTL Readiness
+- [ ] Inventory the remaining hardcoded strings across screens, alerts and validation messages.
+- [ ] Move them into the en/hi dictionaries, keeping en/hi key parity.
+- [ ] Localize dates, times and numbers for both locales.
+- [ ] Finish start/end-aware layout styles.
+- [ ] Run a forced-RTL development-build smoke test.
+- [ ] Keep AI-generated reply text in its conversational language; do not translate stored content.
 
-**Estimate:** 3–4 days, parallelizable after Phase 1
+**Closes:** APP-28 and the mobile-audit i18n/RTL item.
 
-### Completion Roadmap
+**Exit:** English/Hindi switching updates the whole UI; no static string is left untranslated; the forced-RTL smoke test passes.
 
-**✅ Done:** Build typed English and Hindi dictionaries (50+ keys each)
+## Phase 3 — Server Tests and Hardening (10–14 days)
 
-**🔄 In Progress:** Replace all static user-facing mobile strings
+- [ ] Audit route and module coverage against `apps/server/src/modules`.
+- [ ] Add endpoint/integration tests for the uncovered modules:
+  - [ ] auth login/register/refresh rotation
+  - [ ] users, settings, quiet hours and consents
+  - [ ] devices pairing, token hashing and revocation
+  - [ ] subjects and topics
+  - [ ] todos
+  - [ ] schedule entries and exceptions
+  - [ ] reminders, snooze, deliveries and retries
+  - [ ] exams, plans and readiness
+  - [ ] contacts and pending actions
+  - [ ] study sessions
+  - [ ] analytics summary and subject trends
+  - [ ] nudges and quiet hours
+  - [ ] class notes
+  - [ ] memories
+  - [ ] admin feedback and deletion requests
+  - [ ] account export/delete
+- [ ] Add shared Zod schema and OpenAPI contract tests where coverage is missing.
+- [ ] Run `pnpm --dir apps/server verify:data-lifecycle --execute` against local PostgreSQL, Qdrant and S3.
+- [ ] Run the k6 500-VU device-session load test against the local server and fix failures.
+- [ ] Optionally add a local latency summary from the existing per-turn timing logs.
+- [ ] Fix defects found by any of the above.
 
-| # | Screen | Translation Keys Needed | Status |
-|---|--------|------------------------|--------|
-| 1 | Layout (tab nav) | nav.today, nav.chat, nav.tasks, nav.insights, nav.settings | ✅ Complete |
-| 2 | Activity | statusLabels, filterOptions, app.error, app.cancel, app.confirm | ✅ Complete |
-| 3 | Approvals | app.loading, app.confirm, card titles, expiry labels | ✅ Complete |
-| 4 | Chat | app.send, app.stop, chat.placeholder, chat.send, chat.stop | ✅ Complete |
-| 5 | Settings | settings.title, settings.quiet_hours, settings.wake_phrase, settings.nudges, settings.cloud_ai_docs, settings.export, settings.delete_account, settings.sign_out | ✅ Complete |
-| 6 | Tasks | tasks.no_tasks, tasks.priority.low, tasks.priority.medium, tasks.priority.high, tasks.create, filters, priorities | ✅ Complete |
-| 7 | Reminders | reminders.title, reminders.snooze, channelLabels (device/phone/push), filters, linkedOptions | ✅ Complete |
-| 8 | Schedule | schedule.title, skip_today, no_entries, delete_entry, no_scheduled, add_first_class_below, skip, undo_skip, delete, save_changes, add_entry, refresh | ✅ Complete |
-| 9 | Exams | exam.activate, exam.recalculate, exam.plan, exam.revision_summary, exam titles | 🔄 In Progress |
-| 10 | Insights | insights.title, insights.no_data, insights.study_minutes, insights.completed_tasks, insights.completed_quizzes, insights.upcoming_exams, insights.day_streak | ⏳ Pending |
-| 11 | Documents | documents.title, documents.upload, documents.no_documents, documents.parsing, documents.ocr, documents.chunking, documents.embedding, documents.indexed, documents.failed, browse/download actions | ⏳ Pending |
-| 12 | Profile | profile.name, profile.locale, profile.quiet_hours, profile.nudges | ⏳ Pending |
+**Closes:** X.2 unit/integration tests, X.1 data export/deletion verification, X.2 load test, and optionally the latency dashboard.
 
-**📝 Localization Tasks (after string replacement):**
-- [ ] Localize date and number formatting (Hindi ltr/rtl dates, numeric formats)
-- [ ] Verify forced-RTL development build passes smoke test
-- [ ] Final sweep: ensure zero untranslated static strings remain
-- [ ] Run RTL layout tests (start/end-aware gaps, margins, flex directions)
+**Exit:** every module has at least one owned route test; server typecheck, lint and the full suite pass; data lifecycle and load tests pass locally.
 
-**✅ Completed:** Persist selected locale, fall back to device locale
-**✅ Completed:** Make layouts start/end-aware
-**✅ Documented:** Do not ship an RTL locale
+## Phase 4 — Remaining Server/App Features (7–10 days)
 
-**Exit criteria:** Language switching updates the whole UI, no untranslated static strings remain, and the forced-RTL smoke test passes.
+- [ ] Run the BGE-M3 vs multilingual-e5 benchmark on a larger bilingual corpus and record the chosen embedding model.
+- [ ] Verify the Hindi STT/TTS path end-to-end through the local server and add fixtures.
+- [ ] Keep the second-language wake-word portion open as firmware-blocked.
+- [ ] Optional: timetable import from photo (OCR plus review) — 4 days.
+- [ ] Optional: missed-call follow-up where Android call-log permission and policy allow — 2 days.
 
-## Phase 7 — Device Verification and Closed Alpha
+**Closes:** LLM-09 embedding benchmark; the server-side part of the second voice language. The wake-word remainder stays blocked.
 
-**Estimate:** 2–3 days
+**Exit:** embedding model is chosen with recorded evidence; Hindi voice input/output works through the server; optional features are either delivered or explicitly deferred.
 
-- [ ] Install the EAS development build on the physical Android device.
-- [ ] Verify push in foreground, background and killed states.
-- [ ] Verify notification routing, cold start, deduplication and sign-out token revocation.
-- [ ] Run Android 16 checks: permissions, contacts picker, camera, notifications, edge-to-edge, links and WebSocket reconnect.
-- [ ] Install Maestro and run the existing smoke and sign-in flows.
-- [ ] Add Maestro flows for schedule edit/undo, exam plan reload, chat history and citations.
-- [ ] Run a closed alpha with three to five testers.
-- [ ] Triage and fix P0/P1 issues.
+## Phase 5 — Server/App Sign-off (2–3 days)
 
-**Exit criteria:** All non-descoped mobile items are checked, zero P0/P1 audit findings remain, and the release checklist is updated.
+- [ ] Run the full server suite, mobile typecheck, mobile lint and Maestro flows.
+- [ ] Re-run the Android 16 development-build checklist.
+- [ ] Reconcile `todo.md`, `report.md` and this plan with verified behavior.
+- [ ] Record every remaining open item as production-blocked, firmware-blocked, optional or descoped.
+- [ ] Freeze the server/app scope.
+
+**Exit:** no server/app code item remains open without an explicit external blocker; the remaining list is only production, firmware/hardware, beta/launch or optional work.
 
 ## Sequencing
 
-Critical path: Phase 1 → 4 → 5 → 6 → 7. Phases 2 and 3 are complete and removed.
-
-i18n can overlap with Phases 4–5, but the final string sweep must follow all UI changes.
+Critical path: **Phase 1 → Phase 2 → Phase 5**. Phase 3 and Phase 4 can run in parallel with Phases 1–2 once the local services and test database are ready. Do not start the final Maestro/device pass until Phase 2 is complete.
 
 ## Estimate
 
-Roughly **13–19 developer-days**, or **3–4 calendar weeks** including EAS builds and alpha feedback.
-
-## Risks
-
-- Missing production API URL or signing/FCM credentials blocks Phase 1 and release.
-- APP-02 and voice notes remain functional gaps and must be accepted as v1 descopes.
-- Server-authored display and API text may require a localization layer beyond the mobile dictionaries.
-- Android push, camera and background streaming require the physical device and a real development build.
+| Phase | Days | Can run in parallel with |
+| ----- | ---- | ------------------------ |
+| 1 — Dev loop and mobile verification | 5–7 | Phase 3 |
+| 2 — i18n and RTL | 3–4 | Phase 3, Phase 4 |
+| 3 — Server tests and hardening | 10–14 | Phase 1, Phase 2, Phase 4 |
+| 4 — Remaining features | 7–10 | Phase 2, Phase 3 |
+| 5 — Sign-off | 2–3 | — |
+| **Total** | **27–38** | |
 
 ## Definition of Done
 
-- [ ] All non-descoped mobile audit items are complete.
-- [ ] Descoped items are explicitly recorded in `todo.md` and `report.md`.
-- [ ] Push works on the physical Android device in all app states.
-- [ ] Maestro smoke and feature flows pass.
-- [ ] Closed alpha feedback has no open P0/P1 issues.
-- [ ] The mobile release checklist is complete for Android v1.
+- [ ] All non-production server/app checkboxes in `todo.md` are demonstrated and checked.
+- [ ] Every remaining open item is labeled production-blocked, firmware-blocked, optional or descoped.
+- [ ] Mobile typecheck and lint pass; server typecheck, lint and tests pass.
+- [ ] Maestro flows and the Android 16 development-build checklist pass.
+- [ ] No production URL, deployment, store, legal or firmware claim is made by this plan.

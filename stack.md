@@ -24,11 +24,11 @@
 | Vector DB          | Qdrant                                                           | pgvector (inside PostgreSQL)                 |
 | Cache / jobs       | Redis + BullMQ                                                   | pg-boss (no Redis)                           |
 | Real-time          | WebSocket (`ws`)                                                 | Socket.IO, MQTT                              |
-| LLMs               | Gemini (free tier), Groq, OpenRouter free models, Ollama (local) | Hugging Face, Mistral, Cloudflare Workers AI |
+| LLMs               | Gemini (free tier), Groq, OpenRouter free models, DeepSeek, Ollama (local) | Hugging Face, Mistral, Cloudflare Workers AI |
 | Embeddings         | BGE-M3 / multilingual-e5 (local)                                 | Gemini embeddings                            |
 | Speech-to-text     | Whisper (faster-whisper) or Groq Whisper                         | Google STT                                   |
 | Text-to-speech     | Piper (self-hosted)                                              | Kokoro, Google Cloud TTS                     |
-| Wake word (device) | ESP-SR (WakeNet) on ESP32-S3                                     | microWakeWord, Edge Impulse                  |
+| Wake word (device) | ESP-SR (WakeNet) optional on classic ESP32; disabled by default without PSRAM                      | microWakeWord, Edge Impulse                  |
 | Firmware           | ESP-IDF (C/C++) + ESP-ADF                                        | Arduino core + PlatformIO                    |
 | Push notifications | Expo Push Service                                                | Firebase Cloud Messaging direct              |
 | File storage       | S3-compatible (MinIO / Cloudflare R2)                            | Supabase Storage                             |
@@ -46,7 +46,7 @@
                      └───────────┬──────────────┘
                                  │ HTTPS (REST) + WebSocket
 ┌─────────────┐  WebSocket       │
-│ ESP32-S3    │ (Opus/PCM audio) │
+│ ESP32 Dev   │ (PCM16 audio)    │
 │ mic·speaker │◄────────────────►│
 │ display·LED │                  ▼
 └─────────────┘        ┌─────────────────────┐
@@ -187,6 +187,7 @@ Free access comes in two forms: **hosted free tiers** (rate limited) and **self-
 | **Google Gemini API** (free tier)                | Gemini Flash-class models                         | `@langchain/google-genai`                     | Strong tool calling, vision for screenshots, long context, good multilingual support | Rate limits; free-tier inputs may be used to improve Google products, so check the terms before sending student documents |
 | **Groq** (free tier)                             | Open models such as Llama, Qwen, gpt-oss families | `@langchain/groq`                             | Very fast responses, good for voice latency; also hosts Whisper                      | Rate limits; model catalog changes                                                                                        |
 | **OpenRouter** (free-tagged models)              | Rotating set of free open models                  | `@langchain/openai` with OpenRouter `baseURL` | One API for many models; easy fallback                                               | Free models vary in quality and availability; tight limits                                                                |
+| **DeepSeek** (paid)                              | `deepseek-chat`, `deepseek-reasoner`              | `@langchain/openai` with DeepSeek `baseURL`   | Strong tool calling and coding, low per-token pricing, OpenAI-compatible API          | No free tier; check data-processing terms before sending student content                                                  |
 | **Ollama** (self-hosted)                         | Llama, Qwen, Mistral, Gemma, DeepSeek families    | `@langchain/ollama`                           | No quota, full privacy, works offline from third parties                             | Needs a GPU or strong CPU; slower on small servers                                                                        |
 | **Hugging Face Inference**                       | Many open models                                  | `@langchain/community` / HF integration       | Large catalog                                                                        | Free limits are small; use for experiments                                                                                |
 | **Mistral La Plateforme** (free/experiment tier) | Mistral models                                    | `@langchain/mistralai`                        | Good European option                                                                 | Check current free-tier terms                                                                                             |
@@ -197,8 +198,8 @@ Free access comes in two forms: **hosted free tiers** (rate limited) and **self-
 
 | Task                                               | First choice                   | Fallback chain                |
 | -------------------------------------------------- | ------------------------------ | ----------------------------- |
-| Voice chat, short answers (low latency)            | Groq (fast Llama-class model)  | Gemini Flash → Ollama         |
-| Agent with tool calling (todos, schedule, plans)   | Gemini Flash-class             | Groq → OpenRouter → Ollama    |
+| Casual talk, voice or text (low latency, no tools) | Groq (fast Llama-class model)  | Gemini Flash → DeepSeek → Ollama |
+| Agent with tool calling (todos, schedule, plans)   | Gemini Flash-class             | Groq → OpenRouter → DeepSeek → Ollama    |
 | Study-plan and quiz generation (structured output) | Gemini Flash-class             | Groq → Ollama                 |
 | Image / screenshot understanding                   | Gemini (vision)                | Local vision model via Ollama |
 | Private document Q&A (sensitive content)           | **Ollama (local)**             | Gemini only with user consent |
@@ -302,7 +303,7 @@ ESP32: mic → AFE (noise/echo) → wake word (on-device)
 
 | Part                     | Primary                                                                  | Alternatives                    | Notes                                                                                                                                    |
 | ------------------------ | ------------------------------------------------------------------------ | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Wake word                | **ESP-SR (WakeNet)** on ESP32-S3                                         | microWakeWord, Edge Impulse     | Runs on-device, so audio is not streamed until the wake phrase is heard (NFR-08). Custom phrases may need training or a supported phrase |
+| Wake word                | **ESP-SR (WakeNet)** optional on classic ESP32; disabled by default    | microWakeWord, Edge Impulse     | Runs on-device when enabled, so audio is not streamed until the wake phrase is heard (NFR-08). Custom phrases may need training or a supported phrase |
 | Voice activity detection | **Silero VAD** (server)                                                  | WebRTC VAD                      | Decide end of speech                                                                                                                     |
 | Audio codec              | **Opus** (or PCM16 16 kHz for the first prototype)                       | —                               | Opus saves bandwidth; start with PCM to debug quickly                                                                                    |
 | Speech-to-text           | **faster-whisper** self-hosted, or **Groq Whisper** (hosted free tier)   | whisper.cpp, Google STT         | Multilingual; choose model size by CPU/GPU budget                                                                                        |
@@ -318,19 +319,21 @@ ESP32: mic → AFE (noise/echo) → wake word (on-device)
 
 | Part           | Choice                                                                | Notes                                                                        |
 | -------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| MCU            | **ESP32-S3** with PSRAM (e.g., 8 MB)                                  | Required for wake word and audio buffering; the original ESP32 is a poor fit |
+| MCU            | **Classic ESP32 Dev Module** (4 MB flash, no PSRAM)                  | Current target; button-first voice works. Use ESP32-S3 with PSRAM if always-on wake word is required |
 | Microphone     | I2S MEMS (INMP441, or a dual-mic array for better wake-word accuracy) |                                                                              |
 | Speaker amp    | MAX98357A (I2S) + small speaker                                       |                                                                              |
 | Display        | ST7789 / ILI9341 TFT or SSD1306 OLED                                  | Study timer, next class                                                      |
 | Inputs         | Buttons (talk, mute, study), optional touch                           | Hardware mute switch with LED (FR-VOI-07)                                    |
-| Dev kit option | ESP32-S3-BOX-3 or similar all-in-one board                            | Fastest path to a working prototype                                          |
+| Dev kit option | ESP32 Dev Module + ST7789 + I2S mic/speaker                          | Current prototype wiring; ESP32-S3-BOX-3 is an alternative for wake word     |
+
+**Implementation note (2026-11-02):** the current firmware target is a classic ESP32 Dev Module (4 MB flash, no PSRAM) because that is the available hardware. Wake word is disabled by default and button-first voice is the supported path; the ESP32-S3/PSRAM recommendation above still applies if always-on wake word is required.
 
 ### 8.2 Firmware software
 
 | Concern          | Choice                                                                      | Notes                                                                                       |
 | ---------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | Framework        | **ESP-IDF** (C/C++)                                                         | Best support for audio and wake word; PlatformIO or Arduino core is easier but less capable |
-| Audio framework  | **ESP-ADF**                                                                 | Pipelines for I2S, codecs, streaming                                                        |
+| Audio framework  | **ESP-IDF I2S** (ESP-ADF optional)                                           | Direct I2S capture/playback with ESP-SR AFE; ESP-ADF is not required for the current PCM16 pipeline |
 | Speech libs      | **ESP-SR** (wake word, AFE, VAD)                                            |                                                                                             |
 | WebSocket client | `esp_websocket_client`                                                      | TLS enabled                                                                                 |
 | Wi-Fi setup      | ESP-IDF **`wifi_provisioning`** over BLE                                    | Matches the Expo `react-native-ble-plx` flow                                                |
@@ -414,7 +417,7 @@ For a single-developer start, one VPS running native services behind Caddy is th
 
 | Release                 | Stack parts introduced                                                                                                                                                        |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **R1 Voice foundation** | Expo app shell and auth, Express + PostgreSQL + Prisma, WebSocket gateway, ESP32-S3 firmware (ESP-IDF/ADF/SR), Whisper + Piper, LangChain with one hosted LLM, native service scripts |
+| **R1 Voice foundation** | Expo app shell and auth, Express + PostgreSQL + Prisma, WebSocket gateway, ESP32 firmware (ESP-IDF/ADF/SR), Whisper + Piper, LangChain with one hosted LLM, native service scripts |
 | **R2 Productivity**     | Redis + BullMQ, `rrule` + `luxon`, Expo notifications, LangGraph agent with todo/reminder/schedule tools, OTA                                                                 |
 | **R3 Study Brain**      | Qdrant, embeddings model, document pipeline (parsers, Tesseract), S3/MinIO, quiz and plan generation, LLM router with fallbacks, Langfuse                                     |
 | **R4 Communication**    | `expo-contacts`, `expo-sms`, `Linking` intents, confirmation flow in LangGraph                                                                                                |

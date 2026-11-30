@@ -9,10 +9,17 @@ import type { Runnable } from "@langchain/core/runnables";
 import { env } from "../../config/env";
 import logger from "../../lib/logger";
 
-export const LLM_PROVIDERS = ["gemini", "groq", "openrouter", "ollama"] as const;
+export const LLM_PROVIDERS = [
+  "gemini",
+  "groq",
+  "openrouter",
+  "deepseek",
+  "ollama",
+] as const;
 
 export type LlmProvider = (typeof LLM_PROVIDERS)[number];
 export type ChatTask =
+  | "chat_talk"
   | "voice_chat"
   | "agent_tools"
   | "structured_generation"
@@ -27,6 +34,7 @@ export interface ModelSpec {
 }
 
 const TASK_CHAINS: Record<ChatTask, string> = {
+  chat_talk: env.LLM_CHAT_TALK_CHAIN,
   voice_chat: env.LLM_VOICE_CHAT_CHAIN,
   agent_tools: env.LLM_AGENT_TOOLS_CHAIN,
   structured_generation: env.LLM_STRUCTURED_CHAIN,
@@ -70,6 +78,8 @@ function providerApiKey(provider: LlmProvider): string | undefined {
       return env.GROQ_API_KEY || undefined;
     case "openrouter":
       return env.OPENROUTER_API_KEY || undefined;
+    case "deepseek":
+      return env.DEEPSEEK_API_KEY || undefined;
     case "ollama":
       return env.OLLAMA_BASE_URL || undefined;
   }
@@ -148,6 +158,16 @@ function createModel(spec: ModelSpec): BaseChatModel | null {
         maxTokens: env.AI_MAX_OUTPUT_TOKENS,
         configuration: {
           baseURL: env.OPENROUTER_BASE_URL,
+        },
+      });
+    case "deepseek":
+      return new ChatOpenAI({
+        apiKey,
+        model: spec.model,
+        temperature: env.AI_TEMPERATURE,
+        maxTokens: env.AI_MAX_OUTPUT_TOKENS,
+        configuration: {
+          baseURL: env.DEEPSEEK_BASE_URL,
         },
       });
     case "ollama":

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
-import { t } from "@/i18n";
+import { useTranslation } from "@/i18n";
 import { useRouter } from "expo-router";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
@@ -28,27 +28,7 @@ const statusTones: Record<ReminderStatus, PillTone> = {
   expired: "danger",
 };
 
-const filters: { value: ReminderStatus | "all"; label: string }[] = [
-  { value: "active", label: t("reminders.title") },
-  { value: "snoozed", label: t("reminders.snooze") },
-  { value: "completed", label: t("app.empty_state") },
-  { value: "all", label: t("app.empty_state") },
-];
-
 const channels: ReminderChannel[] = ["device", "phone", "push"];
-
-const channelLabels: Record<ReminderChannel, string> = {
-  device: t("device"),
-  phone: t("phone"),
-  push: t("push"),
-};
-
-const linkedOptions: Option<"none" | "todo" | "exam" | "schedule">[] = [
-  { value: "none", label: t("none") },
-  { value: "todo", label: t("todo") },
-  { value: "exam", label: t("exam") },
-  { value: "schedule", label: t("schedule") },
-];
 
 /**
  * Only rules the server can evaluate are offered. The weekday set is the one pattern
@@ -71,6 +51,27 @@ function repeatLabel(rrule: string | null): string | null {
 
 export default function RemindersScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
+
+  const filters: { value: ReminderStatus | "all"; label: string }[] = [
+    { value: "active", label: t("reminders.filter.active") },
+    { value: "snoozed", label: t("reminders.filter.snoozed") },
+    { value: "completed", label: t("reminders.filter.completed") },
+    { value: "all", label: t("reminders.filter.all") },
+  ];
+
+  const channelLabels: Record<ReminderChannel, string> = {
+    device: t("reminders.channel.device"),
+    phone: t("reminders.channel.phone"),
+    push: t("reminders.channel.push"),
+  };
+
+  const linkedOptions: Option<"none" | "todo" | "exam" | "schedule">[] = [
+    { value: "none", label: t("reminders.linked.none") },
+    { value: "todo", label: t("reminders.linked.todo") },
+    { value: "exam", label: t("reminders.linked.exam") },
+    { value: "schedule", label: t("reminders.linked.schedule") },
+  ];
 
   const [filter, setFilter] = useState<ReminderStatus | "all">("active");
   const [text, setText] = useState("");
@@ -231,7 +232,7 @@ export default function RemindersScreen() {
                   pressed ? styles.pressed : null,
                 ]}
               >
-                <Text style={styles.actionLabel}>Snooze</Text>
+                <Text style={styles.actionLabel}>{t("reminders.snooze")}</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -243,7 +244,9 @@ export default function RemindersScreen() {
                   pressed ? styles.pressed : null,
                 ]}
               >
-                <Text style={[styles.actionLabel, styles.danger]}>Delete</Text>
+                <Text style={[styles.actionLabel, styles.danger]}>
+                  {t("reminders.delete")}
+                </Text>
               </Pressable>
             </View>
           </View>

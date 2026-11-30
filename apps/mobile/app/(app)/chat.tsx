@@ -11,7 +11,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { t } from "@/i18n";
+import { useTranslation } from "@/i18n";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -154,6 +154,7 @@ function visibleMessages(messages: ChatMessage[]): ChatMessage[] {
 
 export default function ChatScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const conversationId = useAppSelector(state => state.chat.conversationId);
   const resumeLatest = useAppSelector(state => state.chat.resumeLatest);

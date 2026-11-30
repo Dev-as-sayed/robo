@@ -41,6 +41,26 @@ describe("model regression gating", () => {
     expect(gated).toHaveLength(specs.length);
   });
 
+  it("parses DeepSeek entries and gates them by score", () => {
+    const withDeepSeek = parseModelChain(
+      "gemini:gemini-2.5-flash,deepseek:deepseek-chat,ollama:llama3.2"
+    );
+
+    expect(withDeepSeek.map((spec) => spec.provider)).toEqual([
+      "gemini",
+      "deepseek",
+      "ollama",
+    ]);
+
+    expect(
+      gateModelsByRegression(
+        withDeepSeek,
+        { "deepseek:deepseek-chat": 0.3 },
+        0.8
+      ).map((spec) => spec.provider)
+    ).toEqual(["gemini", "ollama"]);
+  });
+
   it("ignores malformed score documents", () => {
     expect(parseRegressionScores("{nope")).toEqual({});
     expect(

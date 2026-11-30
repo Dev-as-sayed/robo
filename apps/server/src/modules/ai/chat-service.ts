@@ -15,8 +15,14 @@ import type { AiTokenUsage } from "@robo/shared/ai-usage";
 import { getMe } from "@robo/shared/users";
 import { env } from "../../config/env";
 import logger from "../../lib/logger";
-import { runAgent, runAgentStream } from "./agent";
-import { getChatModels, type ChatRunnable, type ChatTask } from "./llm-router";
+import { hasPendingAgentInterrupt, runAgent, runAgentStream } from "./agent";
+import { classifyChatIntent, type ChatIntent } from "./intent";
+import {
+  getChatModel,
+  getChatModels,
+  type ChatRunnable,
+  type ChatTask,
+} from "./llm-router";
 import { toProviderError } from "./provider-errors";
 import { recordUsage, reserveQuota } from "./usage-guard";
 import {
@@ -71,6 +77,46 @@ function assertTaskConfigured(task: ChatTask): void {
   }
 }
 
+interface ChatRoute {
+  intent: ChatIntent;
+  task: ChatTask;
+  model?: ChatRunnable;
+}
+
+async function resolveChatRoute(
+  userId: string,
+  user: { cloudAiForDocs: boolean },
+  conversationId: string,
+  content: string,
+  channel: SendChatMessageInput["channel"]
+): Promise<ChatRoute> {
+  const intent = classifyChatIntent(content);
+  const task = await chatTaskForUser(userId, user.cloudAiForDocs);
+
+  if (
+    intent === "task" ||
+    (await hasPendingAgentInterrupt(conversationId))
+  ) {
+    return { intent, task };
+  }
+
+  if (task === "private_docs") {
+    if (getChatModels(task).length === 0) {
+      throw new Error("AI_LOCAL_NOT_CONFIGURED");
+    }
+
+    return { intent, task, model: getChatModel(task) };
+  }
+
+  const talkTask: ChatTask = channel === "device" ? "voice_chat" : "chat_talk";
+
+  if (getChatModels(talkTask).length === 0) {
+    return { intent, task };
+  }
+
+  return { intent, task: talkTask, model: getChatModel(talkTask) };
+}
+
 interface ChatTurnContext {
   user: Awaited<ReturnType<typeof getMe>>;
   conversation: Omit<ConversationDetail, "messages">;
@@ -123,15 +169,24 @@ export async function sendChatMessage(
   input: SendChatMessageInput,
   dependencies: SendChatMessageDependencies = {}
 ): Promise<ChatTurnResult> {
-  const useAgent = !dependencies.model;
-
   await reserveQuota(userId);
   const { user, conversation, history, userMessage } = await beginChat(userId, input);
-  const task = useAgent
-    ? await chatTaskForUser(userId, user.cloudAiForDocs)
-    : "voice_chat";
+  const route = dependencies.model
+    ? {
+        intent: "talk" as ChatIntent,
+        task: "voice_chat" as ChatTask,
+        model: dependencies.model,
+      }
+    : await resolveChatRoute(
+        userId,
+        user,
+        conversation.id,
+        input.content,
+        input.channel
+      );
+  const task = route.task;
 
-  if (useAgent) {
+  if (!route.model) {
     assertTaskConfigured(task);
   }
 
@@ -141,8 +196,8 @@ export async function sendChatMessage(
   let usage: AiTokenUsage | null = null;
 
   try {
-    if (dependencies.model) {
-      const model = dependencies.model;
+    if (route.model) {
+      const model = route.model;
       const messages = [
         new SystemMessage(
           buildSystemPrompt(
@@ -169,7 +224,8 @@ export async function sendChatMessage(
         {
           userId,
           conversationId: conversation.id,
-          task: "voice_chat",
+          task: route.task,
+          intent: route.intent,
           latencyMs: Date.now() - startedAt,
           model: typeof metadata?.model_name === "string" ? metadata.model_name : undefined,
           usage: response.usage_metadata,
@@ -238,15 +294,24 @@ export async function streamChatMessage(
   abortSignal?: AbortSignal,
   dependencies: SendChatMessageDependencies = {}
 ): Promise<ChatTurnResult> {
-  const useAgent = !dependencies.model;
-
   await reserveQuota(userId);
   const { user, conversation, history, userMessage } = await beginChat(userId, input);
-  const task = useAgent
-    ? await chatTaskForUser(userId, user.cloudAiForDocs)
-    : "voice_chat";
+  const route = dependencies.model
+    ? {
+        intent: "talk" as ChatIntent,
+        task: "voice_chat" as ChatTask,
+        model: dependencies.model,
+      }
+    : await resolveChatRoute(
+        userId,
+        user,
+        conversation.id,
+        input.content,
+        input.channel
+      );
+  const task = route.task;
 
-  if (useAgent) {
+  if (!route.model) {
     assertTaskConfigured(task);
   }
 
@@ -264,7 +329,7 @@ export async function streamChatMessage(
   let usage: AiTokenUsage | null = null;
 
   try {
-    if (dependencies.model) {
+    if (route.model) {
       const messages = [
         new SystemMessage(
           buildSystemPrompt(
@@ -277,7 +342,7 @@ export async function streamChatMessage(
       ];
 
       let streamed = "";
-      const stream = await dependencies.model.stream(
+      const stream = await route.model.stream(
         messages,
         abortSignal ? { signal: abortSignal } : undefined
       );
@@ -305,7 +370,8 @@ export async function streamChatMessage(
         {
           userId,
           conversationId: conversation.id,
-          task: "voice_chat",
+          task: route.task,
+          intent: route.intent,
           latencyMs: Date.now() - startedAt,
           firstTokenMs,
           streaming: true,

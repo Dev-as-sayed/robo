@@ -1,6 +1,6 @@
 # Robo — Student AI Assistant
 
-A voice-first study assistant: an ESP32-S3 desk device, an Expo mobile app, and a Node.js
+A voice-first study assistant: a classic ESP32 Dev Module desk device, an Expo mobile app, and a Node.js
 backend that runs the voice pipeline and LangGraph agent.
 
 ## Repository layout
@@ -11,7 +11,7 @@ apps/mobile       Expo app: auth, chat, tasks, reminders, schedule, exams, docum
                   study, insights, contacts, approvals, memories, class notes, vision, devices
 packages/shared   Zod schemas, JWT helpers, consent/data-export helpers and store services
 services/voice    faster-whisper (STT) and Piper (TTS) HTTP services
-firmware          ESP-IDF firmware (to be added)
+firmware          ESP-IDF firmware for the classic ESP32 Dev Module (4 MB flash)
 deploy            Caddy reverse-proxy configuration
 docs              Design, privacy, security, evaluation, release and operations notes
 ```
@@ -63,9 +63,9 @@ keys stay on the server and the API returns short-lived signed download URLs.
 anything under `packages/shared/src`, run `pnpm --dir apps/server install` again — otherwise the
 server typechecks, tests and serves the previous snapshot and the change appears to do nothing.
 
-At least one LLM provider key (`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`) or a
-running Ollama instance is required for chat. Document search also needs Ollama embeddings and
-Qdrant.
+At least one LLM provider key (`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`,
+`DEEPSEEK_API_KEY`) or a running Ollama instance is required for chat. Document search also needs
+Ollama embeddings and Qdrant.
 
 For voice, start the local speech services and set the URLs in `apps/server/.env`:
 
@@ -86,6 +86,29 @@ be the LAN address of the machine running the server.
 ```bash
 EXPO_PUBLIC_API_URL=http://192.168.1.20:3000/api/v1 pnpm --dir apps/mobile start
 ```
+
+## Firmware
+
+The firmware targets a classic ESP32 Dev Module (ESP32-WROOM-32 class, 4 MB flash, no PSRAM by
+default) and needs ESP-IDF 5.2 or newer.
+
+```bash
+cd firmware
+idf.py set-target esp32
+idf.py menuconfig   # Robo device firmware: pins, display, OTA URL
+idf.py build
+idf.py -p /dev/ttyUSB0 flash monitor
+```
+
+BLE provisioning exposes the `robo-config` protocomm endpoint for the pairing token and server
+URL; the in-app provisioning flow is not part of mobile v1. For a development build, set
+`ROBO_DEVICE_TOKEN` in menuconfig (development only) and use a standard BLE provisioning app for
+Wi-Fi, or send `token`/`serverUrl` to `robo-config` from a custom client. For a local
+`ws://` server, also set `ROBO_SERVER_URL` and enable `ROBO_ALLOW_INSECURE_WS`. Wake word is disabled by default
+because WakeNet9 needs more memory than the 4 MB/no-PSRAM target provides; button-triggered voice
+works without it. OTA polls the configured HTTPS manifest and verifies size, SHA-256 and the
+anti-rollback version, but manifest signatures still require the Secure Boot work in
+[`docs/secure-boot.md`](docs/secure-boot.md).
 
 ## Reminders and jobs
 

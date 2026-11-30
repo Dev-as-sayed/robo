@@ -1,6 +1,6 @@
 # Device WebSocket gateway
 
-The ESP32-S3 firmware connects to `wss://<host>/ws/device`. The gateway is implemented in
+The ESP32 Dev Module firmware connects to `wss://<host>/ws/device`. The gateway is implemented in
 `apps/server/src/modules/realtime/gateway.ts` and the wire protocol lives in
 `packages/shared/src/realtime/index.ts`.
 
@@ -28,7 +28,7 @@ All control messages are JSON text frames. Audio chunks are binary frames.
 | binary frame | raw audio bytes | Only valid between `audio.start` and `audio.end` |
 | `audio.end` | `turnId` | Must match the active turn |
 | `heartbeat` | optional `at` | Refreshes presence |
-| `button` | `name` (`talk`/`mute`/`study`), `state` | Logged for now; firmware state handling is later |
+| `button` | `name` (`talk`/`mute`/`study`), `state` | Logged by the gateway; the firmware handles talk/study/mute locally |
 | `status` | `wifiRssi?`, `uptimeMs?`, `battery?` | Logged telemetry |
 
 ## Server messages
@@ -41,7 +41,7 @@ All control messages are JSON text frames. Audio chunks are binary frames.
 | `tts.start` / binary / `tts.end` | `turnId`, codec, sample rate | Ready for the TTS stage |
 | `reminder.fire` | `reminderId`, `text`, `dueAt`, `firedAt`, `rrule?` | Server-initiated; sent by the scheduler tick, not tied to a turn |
 | `display` | `kind` (`text`/`timer`/`alarm`/`study`/`exam`), `title`, `body?`, `durationSeconds?`, `dueAt?` | Server-initiated card for the speaker display |
-| `speak` | `text` | Server-initiated short announcement; does not start a voice turn |
+| `speak` | `text` | Server-initiated short announcement; does not start a voice turn, and current firmware only displays it (no local TTS) |
 
 ## Server-initiated messages
 

@@ -7,39 +7,51 @@ validated.
 ## In the box
 
 - Robo device
-- USB-C power cable and adapter
+- USB power cable and adapter
 - Quick-start card
 
 ## Setup
 
+The current firmware uses ESP-IDF BLE provisioning. In-app setup is descoped
+from the mobile v1 release, so use an ESP-IDF provisioning client for Wi-Fi.
+The client must also send `token` and `serverUrl` to the `robo-config` endpoint,
+or the firmware must be built with `ROBO_DEVICE_TOKEN` for a development unit.
+
 1. Plug in the device. The LED pulses while it boots.
-2. On your phone, open **Robo → Devices → Pair a device**.
-3. Enter the pairing code shown on the device screen, or scan the QR code when
-   the firmware supports it.
-4. Choose your Wi-Fi network and enter its password. The phone sends the
-   credentials to the device over Bluetooth.
-5. Wait for the LED to turn solid. Robo says "Ready" when setup is complete.
+2. Open an ESP-IDF BLE provisioning client and scan for the device's Bluetooth
+   service name shown on the screen.
+3. Enter the proof-of-possession shown on the screen.
+4. Choose a 2.4 GHz Wi-Fi network and enter its password.
+5. Wait for the LED to settle. The device connects and authenticates with the
+   server using its stored pairing token.
 6. Tap the microphone button and say "What can you do?" to test the connection.
 
 ## Controls
 
 | Control | Action |
 | --- | --- |
-| Microphone button | Start or stop talking |
-| Mute switch | Physically disconnects the microphones; the LED turns red |
-| Volume buttons | Raise or lower playback volume |
-| Reset button (hold 10 s) | Factory reset; removes Wi-Fi and pairing data |
-| Power input | USB-C, 5 V |
+| Microphone button (GPIO 0) | Start or stop talking; dismisses an active alarm |
+| Study button (GPIO 32) | Start or stop the 25-minute study timer; dismisses an alarm |
+| Mute button (GPIO 21) | Stops capture and playback; the LED turns red |
+| Talk + Study (hold 10 s) | Factory reset; removes Wi-Fi, token and reminder data |
+| Power input | USB, 5 V (micro-USB or USB-C, depending on the board) |
+
+Volume buttons and a dedicated reset button are not populated by default; their
+GPIOs are configurable in `menuconfig`. Pin defaults are for a classic ESP32
+Dev Module and can be changed under **Robo device configuration**.
 
 ## Status lights
 
 | Light | Meaning |
 | --- | --- |
 | Pulsing blue | Booting or connecting |
-| Solid blue | Ready |
-| Spinning blue | Listening or thinking |
-| Solid green | Timer or reminder active |
-| Solid red | Muted, offline or error |
+| Blue/cyan | Ready or speaking |
+| Solid green | Listening |
+| Blinking magenta | Thinking |
+| Amber | Reminder or study alarm active |
+| Blinking blue/green | Bluetooth provisioning |
+| Solid red | Muted |
+| Blinking red | Offline or error |
 
 ## Safety
 
@@ -52,10 +64,10 @@ validated.
 ## Troubleshooting
 
 - **LED stays red**: check the mute switch and the power cable.
-- **Cannot find the device**: move it within 2 m of the phone, restart it, and
-  try pairing again.
+- **Cannot find the device**: move it within 2 m of the provisioning client,
+  restart it, and scan again.
 - **Wi-Fi setup fails**: use a 2.4 GHz network; captive portals are not
   supported.
-- **No sound**: raise the volume, check the mute switch, and confirm the device
-  shows solid blue.
-- **Factory reset**: hold the reset button for 10 seconds, then repeat setup.
+- **No sound**: check the mute button, speaker wiring and 5 V supply.
+- **Factory reset**: hold Talk and Study together for 10 seconds, then repeat
+  setup.

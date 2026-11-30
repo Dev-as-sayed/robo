@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
-import { t } from "@/i18n";
+import { useTranslation } from "@/i18n";
 import { Card } from "@/components/Card";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
@@ -35,19 +35,6 @@ const priorityTones: Record<TodoPriority, PillTone> = {
   low: "muted",
 };
 
-const filters: { value: TodoStatus | "all"; label: string }[] = [
-  { value: "pending", label: t("tasks.no_tasks") },
-  { value: "all", label: t("app.empty_state") },
-  { value: "completed", label: t("app.empty_state") },
-];
-
-const priorities: { value: TodoPriority; label: string }[] = [
-  { value: "low", label: t("tasks.priority.low") },
-  { value: "medium", label: t("tasks.priority.medium") },
-  { value: "high", label: t("tasks.priority.high") },
-  { value: "urgent", label: t("tasks.priority.high") },
-];
-
 function bucket(todo: Todo): "today" | "later" | "overdue" | "none" {
   if (!todo.dueAt) return "none";
   const due = startOfDay(todo.dueAt).getTime();
@@ -59,6 +46,21 @@ function bucket(todo: Todo): "today" | "later" | "overdue" | "none" {
 }
 
 export default function TasksScreen() {
+  const { t } = useTranslation();
+
+  const filters: { value: TodoStatus | "all"; label: string }[] = [
+    { value: "pending", label: t("tasks.filter.open") },
+    { value: "all", label: t("tasks.filter.all") },
+    { value: "completed", label: t("tasks.filter.done") },
+  ];
+
+  const priorities: { value: TodoPriority; label: string }[] = [
+    { value: "low", label: t("tasks.priority.low") },
+    { value: "medium", label: t("tasks.priority.medium") },
+    { value: "high", label: t("tasks.priority.high") },
+    { value: "urgent", label: t("tasks.priority.urgent") },
+  ];
+
   const [filter, setFilter] = useState<TodoStatus | "all">("pending");
   const [title, setTitle] = useState("");
   const [dueDate, setDueDate] = useState("");

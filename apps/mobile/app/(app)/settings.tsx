@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Alert, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
+import { useTranslation } from "@/i18n";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { EmptyState } from "@/components/EmptyState";
@@ -190,6 +191,7 @@ function IdentitySection({ user }: { user: User }) {
 }
 
 function QuietHoursSection({ user }: { user: User }) {
+  const { t } = useTranslation();
   const initial = user.quietHours;
   const [enabled, setEnabled] = useState(initial?.enabled ?? false);
   const [start, setStart] = useState(initial?.start ?? "22:00");
@@ -219,7 +221,7 @@ function QuietHoursSection({ user }: { user: User }) {
   };
 
   return (
-    <Text style={styles.title}> {t("settings.title")} </Text>
+    <Card title={t("settings.quiet_hours").toUpperCase()}>
       <ToggleRow
         label="Quiet hours"
         hint="Silence Robo on this device during the window."

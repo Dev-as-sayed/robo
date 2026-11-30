@@ -147,6 +147,34 @@ async function getCheckpointer(): Promise<PostgresSaver> {
   return checkpointerSetup;
 }
 
+const INTERRUPT_CHANNEL = "__interrupt__";
+
+/**
+ * True when the conversation has a paused LangGraph run (for example a delete
+ * confirmation). Such turns must go back through the agent so the interrupt
+ * can be resumed instead of being answered by the conversational model.
+ */
+export async function hasPendingAgentInterrupt(
+  conversationId: string
+): Promise<boolean> {
+  try {
+    const saver = await getCheckpointer();
+    const tuple = await saver.getTuple({
+      configurable: { thread_id: conversationId },
+    });
+
+    return (tuple?.pendingWrites ?? []).some(
+      ([, channel]) => channel === INTERRUPT_CHANNEL
+    );
+  } catch (error) {
+    logger.warn(
+      { err: error, conversationId },
+      "could not inspect agent checkpoint for pending interrupts"
+    );
+    return false;
+  }
+}
+
 function bindToolsWithFallbacks(
   tools: StructuredToolInterface[],
   task: ChatTask = "agent_tools"
@@ -189,6 +217,29 @@ function latestAssistantText(messages: BaseMessage[]): string {
   return "";
 }
 
+/**
+ * Talk turns are answered outside the agent graph, so its checkpoint can lag
+ * behind the conversation stored in PostgreSQL. When the latest stored
+ * assistant reply is not in the checkpoint, rebuild the thread from history.
+ */
+function checkpointIsStale(
+  checkpointMessages: BaseMessage[],
+  history: ChatMessage[]
+): boolean {
+  const lastHistoryAssistant = [...history]
+    .reverse()
+    .find((message) => message.role === "ASSISTANT");
+
+  if (!lastHistoryAssistant) {
+    return false;
+  }
+
+  return (
+    latestAssistantText(checkpointMessages) !==
+    lastHistoryAssistant.content.trim()
+  );
+}
+
 async function prepareAgent(input: RunAgentInput) {
   const now = input.now ?? new Date();
   const tools = buildTools({
@@ -221,13 +272,29 @@ async function prepareAgent(input: RunAgentInput) {
     ...(input.signal ? { signal: input.signal } : {}),
   };
 
-  const snapshot = await agent.getState(config);
-  const existingMessages = (snapshot?.values?.messages ?? []) as BaseMessage[];
+  let snapshot = await agent.getState(config);
+  let existingMessages = (snapshot?.values?.messages ?? []) as BaseMessage[];
+  let pending = pendingConfirmation(snapshot);
+
+  if (
+    !pending &&
+    existingMessages.length > 0 &&
+    checkpointIsStale(existingMessages, input.history)
+  ) {
+    await saver.deleteThread(input.conversationId);
+    snapshot = await agent.getState(config);
+    existingMessages = (snapshot?.values?.messages ?? []) as BaseMessage[];
+    pending = pendingConfirmation(snapshot);
+    logger.debug(
+      { conversationId: input.conversationId },
+      "agent checkpoint was stale after a talk turn; rebuilt from chat history"
+    );
+  }
+
   const messages =
     existingMessages.length > 0
       ? [new HumanMessage(input.content)]
       : [...buildHistoryMessages(input.history), new HumanMessage(input.content)];
-  const pending = pendingConfirmation(snapshot);
   const reply =
     pending && input.confirmationText !== undefined
       ? classifyConfirmationReply(input.confirmationText)

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
-import { t } from "@/i18n";
+import { useTranslation } from "@/i18n";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { apiErrorStatus } from "@/api/errors";
 import { Button } from "@/components/Button";
@@ -49,6 +49,7 @@ function countdownText(date: string): string {
 
 export default function ExamsScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const params = useLocalSearchParams<{ examId?: string }>();
 
   const [selectedId, setSelectedId] = useState<string | null>(() =>
@@ -210,7 +211,10 @@ export default function ExamsScreen() {
         t("exam.plan_updated"),
         result.rescheduled === 0
           ? t("exam.every_task_complete")
-          : `${t("exam.rescheduled")} ${result.rescheduled} ${t("exam.remaining_task")}${result.rescheduled === 1 ? "" : "s"} ${t("exam.spread_over")} ${result.daysLeft} ${t("exam.days_left")}.`
+          : t("exam.reschedule_summary", {
+              tasks: result.rescheduled,
+              days: result.daysLeft,
+            })
       );
     } catch {
       setActionError(t("exam.could_not_recalculate"));

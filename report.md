@@ -1,17 +1,37 @@
 # Mobile App Completeness Report
 
-- **Date:** 2026-10-30
-- **Scope:** `apps/mobile` against the mobile items in `todo.md`
-- **Verdict:** **Code complete for the audited implementation gaps; not release-complete.** The app typechecks and lints, but release configuration, device verification and the full Hindi string sweep remain.
+- **Date:** 2026-10-30, updated 2026-11-01
+- **Scope:** `apps/mobile` against the mobile items in `todo.md`; the firmware handoff note at the end is outside mobile scope
+- **Verdict:** **Code complete for the audited implementation gaps; not release-complete.** The app typechecks and lints again after the 2026-11-01 i18n repair, but release configuration, device verification and the remaining Hindi string sweep are still open.
 - **Todo state:** reconciled in [`todo.md`](todo.md); code follow-ups are under “Mobile Audit Follow-ups (2026-10-30)”.
 
 ## Method
 
 - Reviewed all mobile screens, API clients, auth/session code, notifications, realtime, i18n and build configuration.
 - Compared mobile endpoint paths and response shapes with the server routes and shared packages.
-- Ran `pnpm --filter robo-mobile typecheck` and `pnpm --filter robo-mobile lint`; both pass after the follow-up pass.
-- Ran `pnpm --dir apps/server typecheck` and the server Vitest suite; 57 files / 325 tests pass.
-- Implemented the audited code follow-ups on 2026-10-30; device-only behavior remains **runtime-unverified** because no EAS development build or physical-device run has occurred.
+- Re-ran `pnpm --filter robo-mobile typecheck` and `pnpm --filter robo-mobile lint` on 2026-11-01; both pass after repairing the i18n commit.
+- Ran `pnpm --dir apps/server typecheck` and the server Vitest suite at the original audit; 57 files / 325 tests passed and server code has not changed since.
+- Implemented the audited code follow-ups on 2026-10-30 and repaired the i18n regression on 2026-11-01; device-only behavior remains **runtime-unverified** because no EAS development build or physical-device run has occurred.
+
+## Post-audit update (2026-11-01)
+
+- Commit `349d7ee` ("complete the remaing todo") broke the mobile build: `settings.tsx` lost its `<Card>` parent, `src/i18n` stopped exporting `t`, `TranslationKey` was declared twice, and 30 referenced keys were missing. `typecheck` and `lint` both failed.
+- The i18n foundation is repaired: 124 typed en/hi keys per locale, `{{placeholder}}` interpolation, device-locale fallback, and a `useTranslation` hook. The layout plus activity, approvals, chat, exams, reminders, schedule, settings and tasks now use the hook instead of module-level static calls.
+- The EAS API target is still unfinished: `eas.json` now defines `EXPO_PUBLIC_API_URL`, but its `api.robo.ai` / `api.robo.ai.dev` values are undocumented placeholders and were not reachable on 2026-11-01. `todo.md` was corrected to re-open that P0.
+- The stray `apps/mobile/package-lock.json` added by the same commit was removed; the workspace stays on pnpm.
+
+## Firmware handoff (2026-11-02, outside mobile scope)
+
+- The Robo firmware under `firmware/` now targets a **classic ESP32 Dev Module** (assumed ESP32-WROOM-32, 4 MB flash, no PSRAM), replacing the earlier ESP32-S3/PSRAM assumptions.
+- A complete scaffold exists: 4 MB dual-OTA partition table, BLE Wi-Fi provisioning with a `robo-config` token endpoint, Wi-Fi/WebSocket client, I2S capture/playback, button-first voice turns with optional ESP-SR WakeNet, ST7789/LVGL UI, buttons/LED, an NVS reminder cache with an offline alarm path, and HTTPS OTA with SHA-256 and rollback.
+- **Not built or run:** no ESP-IDF toolchain or ESP32 board is available. All firmware items remain unchecked in `todo.md`.
+- Wake word is disabled by default because WakeNet9 is memory/CPU-heavy on a 4 MB/no-PSRAM board. Button-triggered voice remains the supported path; enabling WakeNet needs a model partition and memory validation.
+- OTA verifies SHA-256, size and an anti-rollback security version, but does **not** verify the manifest signature; production authenticity still depends on ESP-IDF Secure Boot.
+- Mobile in-app BLE/Wi-Fi provisioning remains descoped for v1, so setup needs an ESP-IDF provisioning client for Wi-Fi; a development-only `ROBO_DEVICE_TOKEN` build seeds the pairing token, while a custom client can still send `token`/`serverUrl` to `robo-config`.
+- Server/shared still need emitters for `reminder.sync`, `timer.start` and `ota.available`; firmware parses/handles what exists but cannot complete those flows end-to-end.
+- The server `speak` event and `device_speak` tool currently only update the device transcript/display; the firmware has no local text-to-speech, so those messages are not audible yet.
+- Firmware playback accepts PCM16 TTS only; the bundled Piper service returns PCM16, but an Opus-capable TTS service would need a decoder before enabling it.
+- Static audit fixes include moving the OTA manifest body off the task stack, ignoring WebSocket control frames in the data path, serializing WebSocket sends against client destruction, restoring reminders after audio init, and guarding provisioning URL lengths.
 
 ## Executive summary
 
@@ -21,9 +41,9 @@ The audited product gaps were implemented in code on 2026-10-30: exception-aware
 
 The mobile scope still cannot be called release-complete because:
 
-1. Release builds default to `http://localhost:3000/api/v1` unless `EXPO_PUBLIC_API_URL` is configured externally; the new release check blocks missing/localhost URLs but does not supply the production URL.
+1. `EXPO_PUBLIC_API_URL` is now present in the EAS profiles, but it points at placeholder domains rather than a deployed API; the release check still guards format, HTTPS and private hosts but cannot validate reachability.
 2. EAS signing, FCM V1 credentials, a development build and physical-device verification are still missing. Push, camera, streaming, permissions, links and WebSocket reconnect are runtime-unverified.
-3. Hindi covers only the navigation foundation; the full static-string sweep, localized date/number formatting, server display labels and forced-RTL smoke test remain.
+3. Hindi covers the tab layout and eight partially translated screens; the rest of the static strings, localized date/number formatting and forced-RTL smoke test remain.
 4. Closed-alpha testers and triage remain open. APP-02 device provisioning and chat voice-note input are explicitly descoped for v1.
 
 ## Status by todo area
@@ -34,23 +54,24 @@ The mobile scope still cannot be called release-complete because:
 | R2.5 Mobile productivity | ◐      | Home and Schedule fixes are code-complete and covered by checks; push remains unverified on a development build.                                                                 |
 | R3.5 Mobile study        | ◐      | Persisted plans, plan deep links and tappable citation downloads are code-complete; device smoke remains.                                                                         |
 | R4 Mobile communication  | ◐      | Contact picker, approvals and chat confirmation deep links are code-complete; runtime permission/EAS verification remains.                                                        |
-| R5 Mobile proactive      | ◐      | Insights/trends/nudges and the app study timer exist; the device timer remains firmware-blocked.                                                                                  |
+| R5 Mobile proactive      | ◐      | Insights/trends/nudges and the app study timer exist; the device study timer is now code-complete in firmware but unbuilt.                                                       |
 | X.2/X.4 Verification     | ◐      | Typecheck/lint and server tests pass; Maestro, EAS build, Android 16 smoke and store verification remain.                                                                          |
 
 ## Critical findings
 
-### P0-1 — Production API URL is not set in EAS profiles — open
+### P0-1 — Production API URL has no reachable target — open
 
 **Evidence**
 
-- `API_URL` defaults to `http://localhost:3000/api/v1` (`apps/mobile/src/config.ts:1-3`).
-- EAS profiles only set `EXPO_PUBLIC_SENTRY_ENVIRONMENT` (`apps/mobile/eas.json:12,19,26`); `docs/mobile-release.md` covers Sentry/support but not the API URL.
+- `API_URL` still falls back to `http://localhost:3000/api/v1` (`apps/mobile/src/config.ts:1-3`).
+- EAS profiles now set `EXPO_PUBLIC_API_URL` (`apps/mobile/eas.json:12,20,28`), but both values are placeholders: `api.robo.ai` did not resolve and `https://api.robo.ai.dev/health` timed out on 2026-11-01. No deploy document names either host.
+- `docs/mobile-release.md` explains how to set the variable but does not identify the production API host.
 
-**Impact:** A production build silently targets localhost and cannot reach the server.
+**Impact:** A build can pass the release check while pointing at a host that is not the deployed API.
 
-**Fix:** Add `EXPO_PUBLIC_API_URL` to the EAS development/preview/production environments and document it as a release prerequisite.
+**Fix:** Replace both placeholder domains with the deployed HTTPS API URL, verify `/health`, and record the host in `docs/mobile-release.md`.
 
-**Acceptance:** A production bundle points at the deployed HTTPS API; the release checklist fails if the variable is absent.
+**Acceptance:** A production bundle points at the deployed HTTPS API, `/health` returns 200, and the release checklist fails if the variable is absent or unreachable.
 
 ### P1-1 — Device provisioning and voice-note input are descoped for v1
 
@@ -173,17 +194,17 @@ The mobile scope still cannot be called release-complete because:
 
 **Acceptance:** Changing language updates translated UI immediately; changing name updates Home without restart.
 
-### P2-3 — i18n/RTL is only a foundation — partial
+### P2-3 — i18n/RTL is partially wired — partial
 
 **Evidence**
 
-- Only five tab labels are translated (`apps/mobile/src/i18n/index.ts:9-25`).
-- `textDirection()` exists but is unused (`i18n/index.ts:44-46`); no RTL styles/forceRTL/isRTL consumers exist.
-- Device locale is not read; onboarding offers only `en`/`hi`; most screens, alerts and validation messages are hardcoded English.
+- `src/i18n` now has 124 typed en/hi keys per locale, interpolation, device-locale fallback and a `useTranslation` hook; the tab layout plus activity, approvals, chat, exams, reminders, schedule, settings and tasks consume the hook.
+- Several of those screens translate only labels or actions; form labels, alerts, errors and body copy remain hardcoded. Home, insights, documents, profile, contacts, quizzes, study, vision, class notes, memories and help are still English.
+- `textDirection()` is surfaced by the hook but no screen consumes it; there are no RTL styles or forceRTL consumers, and onboarding still offers only `en`/`hi`.
 
 **Impact:** APP-28 remains open; an RTL language cannot ship on this foundation.
 
-**Fix:** Move screen strings into the dictionary, consume `direction`/`isRTL`, validate supported locales, and test an RTL locale.
+**Fix:** Move the remaining screen strings into the dictionary, localize dates/numbers, consume `direction`/`isRTL`, and test an RTL locale.
 
 **Acceptance:** A supported RTL locale flips layout and captures all visible strings.
 
@@ -209,24 +230,31 @@ The audit changed the following mobile-related checkboxes/notes in `todo.md`:
 | P0.4 root pnpm workspace | Open     | Done                             | `pnpm-workspace.yaml` exists and CI uses it.                                         |
 | APP-02 Device setup      | Open     | Descoped for v1                  | QR/BLE/Wi-Fi provisioning is not shipping; pairing/status screens remain.             |
 | APP-04 Voice note        | Open     | Descoped for v1                  | Mobile chat closes as text-only; device voice stays on the firmware/WebSocket path.   |
-| APP-03 Home              | Done     | Open                             | Next class is today-only; draft exams are hidden.                                    |
+| APP-03 Home              | Done     | Open (code fixed)                | Next class scans all days and draft exams count; device smoke remains.               |
 | APP-05 Tasks/reminders   | Done     | Done with caveat                 | Repeat reminder can anchor at midnight without a time.                               |
-| APP-06 Schedule          | Done     | Open                             | No edit UI; exceptions do not remove entries.                                        |
-| APP-07 Exams/plan        | Done     | Open                             | Plan approval lives only in local state.                                             |
-| APP-08 Documents         | Done     | Done with caveat                 | Status requires manual refresh; no open/download.                                    |
+| APP-06 Schedule          | Done     | Open (code fixed)                | Edit/skip/undo implemented and exceptions filter the read path; device smoke remains.|
+| APP-07 Exams/plan        | Done     | Open (code fixed)                | Persisted GET-plan, reload and deep links; device smoke remains.                     |
+| APP-08 Documents         | Done     | Done with caveat                 | Focus refresh and processing polling; no open/download action.                       |
 | APP-23 Push              | Open     | Code complete, device-unverified | Project linked; sign-out revocation, cold-start taps and notification routing added. |
-| APP-28 i18n/RTL          | Open     | Open, expanded                   | Foundation only; no RTL activation or full translation.                              |
-| R3.5 Chat cards          | Done     | Open                             | Citations are not individually tappable.                                             |
+| APP-28 i18n/RTL          | Open     | Partial                          | Nine screens use useTranslation; remaining strings and RTL are open.                 |
+| R3.5 Chat cards          | Done     | Open (code fixed)                | Citation rows open signed document pages; device smoke remains.                      |
 | X.2 Maestro              | Done     | Open                             | Flows authored but never run.                                                        |
 
 All other mobile checkboxes were left unchanged.
 
+**Post-audit code status (2026-11-01):** the schedule, Home, exam-plan, chat,
+vision, document-polling and settings fixes are present in code and their
+server tests exist. The corresponding top-level `todo.md` items remain
+unchecked only because the on-device smoke test is still pending; the P1
+follow-up list now marks the code fixes complete. The production API URL was
+re-opened as a P0 because the EAS values are not reachable.
+
 ## Recommended fix order
 
-1. **Release configuration** — set `EXPO_PUBLIC_API_URL`, build a development client.
-2. **Product gaps** — Schedule edit/exceptions, Home next class/drafts, persisted exam plans, tappable citations.
-3. **Remaining polish** — document status polling, camera capture, settings user refresh, i18n/RTL.
-4. **Verification** — Android 16 device smoke, Maestro flows, push/streaming/reconnect checks.
+1. **Release configuration** — replace the placeholder API domains with the deployed HTTPS API, then build a development client.
+2. **Product gaps** — code-complete: schedule edit/exceptions, Home next class/drafts, persisted exam plans, tappable citations.
+3. **Remaining polish** — finish the i18n string sweep and RTL readiness.
+4. **Verification** — Android 16 device smoke, Maestro flows, camera/push/streaming/reconnect checks.
 
 ## Verification commands
 
@@ -238,7 +266,7 @@ pnpm --dir apps/server lint
 pnpm --dir apps/server test
 ```
 
-All pass as of this report (server lint exits with warnings only). Not run: EAS build, Maestro, physical-device smoke tests, live push, BLE/camera provisioning.
+Mobile typecheck and lint pass as of 2026-11-01. Server checks passed at the original audit (server lint exits with warnings only) and were not re-run because no server code changed. Prettier reports style issues across the repo, including untouched files; `.prettierrc.json` also contains the unsupported `endOfFileTrim` option. Not run: EAS build, Maestro, physical-device smoke tests, live push, BLE/camera provisioning.
 
 ## Definition of done for closing this report
 

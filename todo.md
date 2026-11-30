@@ -14,15 +14,17 @@
 | Phase | Goal                                    | Est.       | Status                                                                                                                                                                                                                                     |
 | ----- | --------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | P0    | Decisions, setup, hardware ordered      | 10–15 d    | Partial (root pnpm workspace now exists; decisions, accounts and hardware still pending)                                                                                                                                                   |
-| R1    | Voice foundation                        | 30–40 d    | In progress (R1.3 gateway + voice pipeline stream agent tokens through sentence-level TTS; mobile auth/chat UI exists, but chat streaming is unverified on-device and device QR/BLE/Wi-Fi setup is missing — see [`report.md`](report.md)) |
-| R2    | Productivity (MVP complete)             | 30–40 d    | In progress (R2 mobile screens and reminder delivery exist; push is code-complete but unverified on a development build, and Home/Schedule need completion fixes — see [`report.md`](report.md))                                           |
+| R1    | Voice foundation                        | 30–40 d    | In progress (R1.3 gateway + voice pipeline stream agent tokens through sentence-level TTS; firmware scaffold is code-complete but unbuilt, chat streaming is unverified on-device, and in-app QR/BLE/Wi-Fi setup is descoped — see [`report.md`](report.md)) |
+| R2    | Productivity (MVP complete)             | 30–40 d    | In progress (R2 mobile screens and reminder delivery exist; push is code-complete but unverified on a development build; firmware reminders/OTA are code-complete but unbuilt — see [`report.md`](report.md))                                  |
 | R3    | Study Brain (documents, quizzes, plans) | 40–50 d    | In progress (documents, quizzes, exams and plans exist; plan approval is not reload-safe and chat citations are not individually tappable; parsing/embedding runtime still pending — see [`report.md`](report.md))                         |
 | R4    | Communication (calls, messages)         | 25–30 d    | ◐ (contacts, contact picker, pending-action confirmations, app WebSocket push and LangGraph destructive-action confirmations done; device voice confirmation remains)                                                                      |
-| R5    | Proactive (study mode, analytics)       | 35–40 d    | ◐ (insights, trends, nudges and the app study timer are done; the device timer remains firmware-blocked)                                                                                                                                   |
+| R5    | Proactive (study mode, analytics)       | 35–40 d    | ◐ (insights, trends, nudges and the app study timer are done; the device study timer is code-complete in firmware but unbuilt and unverified)                                                                                              |
 | R6    | Advanced (vision, sync)                 | Ongoing    | ☐                                                                                                                                                                                                                                          |
 | X     | Cross-cutting: security, QA, launch     | Continuous | ☐                                                                                                                                                                                                                                          |
 
 **Mobile audit (2026-10-30):** the app is not todo-complete. See [`report.md`](report.md) for evidence and the follow-ups below.
+
+**Firmware scaffold (2026-11-02):** the classic ESP32 Dev Module firmware is code-complete under `firmware/` (provisioning, Wi-Fi/WS, I2S audio, AFE/button voice, display/UI, buttons/LED, reminders, OTA). It has **not** been built or run because no ESP-IDF toolchain or board is available; wake word is disabled by default on the 4 MB/no-PSRAM target. Items below stay unchecked until a build and device check pass.
 
 **Definition of Done (every task):** code reviewed · tests passing · Zod schemas / tool contracts documented · privacy impact checked · demonstrated on the real device or app where relevant.
 
@@ -43,8 +45,8 @@
 
 ### P0.2 Hardware procurement
 
-- [ ] 🔴 Buy 2 dev boards: ESP32-S3 with PSRAM (e.g., all-in-one box-style board) and 1 bare ESP32-S3 dev kit — 1 d
-- [ ] 🔴 Buy I2S MEMS mics (INMP441 and a dual-mic option), MAX98357A amplifier, small speaker, TFT/OLED display, buttons, a hardware mute switch, LEDs — 1 d
+- [ ] 🔴 Acquire a classic ESP32 Dev Module (ESP32-WROOM-32, 4 MB flash, no PSRAM assumed) plus a spare board — 1 d
+- [ ] 🔴 Buy I2S MEMS mics (INMP441 and a dual-mic option), MAX98357A amplifier, small speaker, ST7789 TFT display, buttons, a hardware mute switch, WS2812 LED — 1 d
 - [ ] 🟡 Buy breadboard, wires, USB cables, a power supply, and a case material for the prototype — 0.5 d
 - [ ] 🟡 Draft the bill of materials (BOM) with prices — 1 d
 
@@ -61,15 +63,15 @@
 - [x] 🔴 Configure TypeScript (strict), ESLint, Prettier, commit hooks — 0.5 d — strict TypeScript, ESLint and Prettier are configured; `.githooks/pre-commit` runs the relevant app lint/typecheck and is activated with `git config core.hooksPath .githooks`
 - [x] 🔴 Native local services: PostgreSQL, Redis, Qdrant, MinIO — 1 d — `scripts/services/` starts Redis, MinIO (S3), STT and TTS natively; PostgreSQL, Qdrant and Ollama are installed and run by the operator
 - [x] 🟡 Document native Ollama setup and model pulls — 0.5 d — `ollama serve` plus `ollama pull "$OLLAMA_CHAT_MODEL"` and `ollama pull "$OLLAMA_EMBEDDING_MODEL"`
-- [x] 🔴 GitHub Actions: lint, test, build on every pull request — 1 d — server lint/typecheck/test/build, mobile typecheck/lint, Python compile and voice image builds; also AI/retrieval/embedding fixture validation, critical dependency audit, Dependabot and an API image build. Firmware remains empty
+- [x] 🔴 GitHub Actions: lint, test, build on every pull request — 1 d — server lint/typecheck/test/build, mobile typecheck/lint, Python compile and voice image builds; also AI/retrieval/embedding fixture validation, critical dependency audit, Dependabot and an API image build. Firmware scaffold exists, but CI does not build it because the ESP-IDF toolchain is not available
 - [ ] 🟡 Provision the dev VPS, domain name and TLS (Caddy/Nginx + Let's Encrypt) — 1 d
 - [ ] 🟡 Create project board (Backlog → Ready → In progress → Review → Done) and import this TODO — 0.5 d
 - [x] 📦 `README.md` with setup steps; `.env.example` for each app — root `README.md`, root `.env.example`, `apps/server/.env.example` and `apps/mobile/.env.example` exist
 
 ### P0.5 Early de-risking spikes (time-boxed)
 
-- [ ] 🔴 **Voice spike:** ESP32-S3 records 5 s of audio and plays it back over I2S — 3 d
-- [ ] 🔴 **Wake-word spike:** run ESP-SR wake word on the board and measure false accepts/rejects — 3 d
+- [ ] 🔴 **Voice spike:** classic ESP32 records 5 s of audio and plays it back over I2S — 3 d
+- [ ] 🔴 **Wake-word spike:** enable ESP-SR WakeNet9, measure false accepts/rejects and memory on the 4 MB/no-PSRAM board (optional until PSRAM or model-partition space is available) — 3 d
 - [ ] 🔴 **Latency spike:** audio → Whisper → Groq/Gemini → Piper on a laptop; record stage timings — 2 d
 - [ ] 🟡 **Expo spike:** development build on an Android phone with BLE scan working — 2 d
 - [ ] 📦 Spike report with go/no-go for each risk (R-04, R-05, R-08)
@@ -117,17 +119,19 @@
 - [x] 🔴 `POST /chat/messages` with streaming response [FR-AI-01, API-11] — SSE at `POST /chat/messages/stream` with token/done/error events
 - [x] 🟡 Short-answer mode for voice [FR-VOI-08 groundwork] — `voiceText` caps speech to two sentences / 320 characters
 
-### R1.5 Firmware (ESP32-S3)
+### R1.5 Firmware (classic ESP32 Dev Module)
 
-- [ ] 🔴 ESP-IDF project, partition table with two OTA slots (prepare for R2), NVS settings [FW-01] — 2 d
-- [ ] 🔴 BLE Wi-Fi provisioning with `wifi_provisioning` [FW-02] — 3 d
-- [ ] 🔴 Wi-Fi + WebSocket client with reconnect/backoff and watchdog [FW-12, FR-DEV-01] — 3 d
-- [ ] 🔴 I2S capture with ESP-SR AFE and wake word [FW-03] — 5 d
-- [ ] 🔴 Audio streaming to server until end-of-speech/timeout [FW-04] — 3 d
-- [ ] 🔴 TTS playback with buffering and stop on interrupt [FW-05] — 3 d
-- [ ] 🔴 LED/display states from `state` messages [FW-06, FR-VOI-03] — 2 d
-- [ ] 🔴 Hardware mute switch + indicator; ensure no audio when muted [FW-07, FR-VOI-04] — 1 d
-- [ ] 🔴 Secure token storage in NVS; factory-reset by button hold [FW-11, FW-13] — 1 d
+Code present under `firmware/`; all items below remain unchecked until `idf.py build`, flashing and device verification pass.
+
+- [ ] 🔴 ESP-IDF project, partition table with two OTA slots (prepare for R2), NVS settings [FW-01] — 2 d — 4 MB dual-OTA layout and `sdkconfig.defaults` are written; build unverified
+- [ ] 🔴 BLE Wi-Fi provisioning with `wifi_provisioning` [FW-02] — 3 d — `provisioning.c` implements BLE provisioning plus the custom `robo-config` token endpoint; a development-only `ROBO_DEVICE_TOKEN` fallback seeds the pairing token; runtime unverified
+- [ ] 🔴 Wi-Fi + WebSocket client with reconnect/backoff and watchdog [FW-12, FR-DEV-01] — 3 d — `wifi_manager.c` and `ws_client.c` are code-complete; runtime unverified
+- [ ] 🔴 I2S capture with ESP-SR AFE and wake word [FW-03] — 5 d — `audio_io.c`/`voice.c` implement I2S capture and button-first turns; WakeNet is disabled by default and optional on this board
+- [ ] 🔴 Audio streaming to server until end-of-speech/timeout [FW-04] — 3 d — code-complete; runtime unverified
+- [ ] 🔴 TTS playback with buffering and stop on interrupt [FW-05] — 3 d — 48 KB playback ring and local stop implemented; runtime unverified
+- [ ] 🔴 LED/display states from `state` messages [FW-06, FR-VOI-03] — 2 d — `led.c`/`ui.c` code-complete; runtime unverified
+- [ ] 🔴 Hardware mute switch + indicator; ensure no audio when muted [FW-07, FR-VOI-04] — 1 d — `buttons.c`/`voice.c` code-complete; runtime unverified
+- [ ] 🔴 Secure token storage in NVS; factory-reset by button hold [FW-11, FW-13] — 1 d — NVS token plus hold/combo reset implemented; runtime unverified
 
 ### R1.6 Mobile app
 
@@ -136,7 +140,7 @@
 - [x] 🔴 Secure token storage (`expo-secure-store`) [APP-22] — `src/auth/tokens.ts`, localStorage fallback on web
 - [x] 🔴 Auth and onboarding screens (language, time zone) [APP-01] — `app/sign-in.tsx`, `app/sign-up.tsx`, `app/onboarding.tsx`
 - [x] ⏭ Device setup: QR scan, BLE scan, Wi-Fi provisioning, status [APP-02, FR-ACC-02/03] — **Descoped for v1 (2026-10-30):** pairing code, device list/status, rename, revoke and factory reset remain in `app/(app)/devices.tsx`; QR scan, BLE/Wi-Fi provisioning and the `robo://pair` route are not shipping in mobile v1
-- [ ] 🔴 Chat screen with streaming text [APP-04] — SSE client and chat UI are built, but on-device incremental delivery is unverified; stop/error races, no request timeout and history lost after restart remain. Voice-note input is descoped for v1
+- [ ] 🔴 Chat screen with streaming text [APP-04] — SSE client, streaming UI, persisted conversation hydration, stop/error/timeout handling and tappable citations are implemented; on-device incremental delivery is still unverified. Voice-note input is descoped for v1
 - [x] 🟡 Tab navigation shell [APP-03] — `app/(app)/_layout.tsx` is a `Tabs` navigator (Today / Chat / Tasks / Insights / Settings) with the detail screens registered as `href: null` routes, guarded by the auth redirect
 - [x] 🟡 Permission request helper with explanations [APP-26] — 1 d — `src/permissions.ts` provides `ensurePermissionWithExplanation`, which checks current status, shows a rationale before the OS dialog, handles `canAskAgain=false` by offering Open Settings, and is now used for push/local notifications and opening the contact picker
 
@@ -187,22 +191,24 @@ over the existing device WebSocket plus Expo push when the user has registered t
 - [x] 🔴 **Regression test set** (50+ utterances: tool choice, parameters, refusals) and runner [AGT-12] — 4 d — `tests/fixtures/ai-regression.json` has 57 unique cases covering tool choice, parameter checks, multi-intent, and 8 refusal/privacy cases; `ai-regression-fixture.test.ts` enforces 50+, unique ids, known tool names and coverage. `pnpm ai:regression` validates fixtures without keys and `--execute` runs the live agent against `AI_REGRESSION_USER_ID`, checking selected tools and loose argument matches. Live execution was not run here because no provider keys/database are configured
 - [ ] 🟡 Barge-in/interrupt handling [GW-05, FR-VOI-05] — server cancels the old reply via the turn check; firmware must stop playback locally
 
-### R2.4 Firmware
+### R2.4 Firmware (classic ESP32 Dev Module)
 
-- [ ] 🔴 Local cache of next 24 h reminders/alarms; ring offline [FW-08, FR-DEV-05] — 3 d
-- [ ] 🔴 `timer.start`, `reminder.fire`, `reminder.sync` handling — 2 d
-- [ ] 🔴 Signed OTA with rollback [FW-09, FR-DEV-02] — 4 d
-- [ ] 🟡 Status telemetry [FR-DEV-04] — 1 d
+Code present under `firmware/`; unchecked until built and device-verified.
+
+- [ ] 🔴 Local cache of next 24 h reminders/alarms; ring offline [FW-08, FR-DEV-05] — 3 d — NVS cache and offline alarm path implemented, but it is only populated by `reminder.fire`/`reminder.sync`; the server does not emit `reminder.sync` yet. Runtime unverified
+- [ ] 🔴 `timer.start`, `reminder.fire`, `reminder.sync` handling — 2 d — firmware parses all three and handles `reminder.fire`/`timer.start`; no server/shared emitter exists for `timer.start` or `reminder.sync`, and the device does not send `reminder.sync`
+- [ ] 🔴 Signed OTA with rollback [FW-09, FR-DEV-02] — 4 d — HTTPS OTA, SHA-256, security version and rollback health check implemented; manifest signature is not verified and Secure Boot is still required
+- [ ] 🟡 Status telemetry [FR-DEV-04] — 1 d — heartbeat/status messages implemented; runtime unverified
 
 ### R2.5 Mobile app
 
-- [ ] 🔴 Home screen: next class, today's tasks, exam countdown [APP-03] — `app/(app)/index.tsx` shows a class later today, today's/overdue tasks with inline complete and an active-exam countdown; tomorrow's next class and draft exams are not shown, and the screen still needs a device smoke test
+- [ ] 🔴 Home screen: next class, today's tasks, exam countdown [APP-03] — `app/(app)/index.tsx` scans schedule entries across days for the next future class and includes draft + active exams in the countdown; today's/overdue tasks with inline complete remain. The screen still needs a device smoke test
 - [x] 🔴 Tasks and reminders screens [APP-05] — `app/(app)/tasks.tsx` (filter, create with date/time via `parseDateTime`, priority, complete/reopen, delete) and `app/(app)/reminders.tsx` (snooze, channels, linked entity, delete, plus a **Repeats** picker that offers only the rules the server can evaluate: `FREQ=DAILY`, `FREQ=WEEKLY`, `FREQ=WEEKLY;BYDAY=MO,WE,FR`, `FREQ=MONTHLY`); partial: a repeat can be saved with a date but no time, which silently anchors it at midnight
-- [ ] 🔴 Schedule screen with exceptions [APP-06] — `app/(app)/schedule.tsx`: day-grouped entries, create, "Skip today" and delete; edit UI is missing, and `GET /schedule` does not filter exceptions, so skipped classes still appear on Schedule and Home with no undo
+- [ ] 🔴 Schedule screen with exceptions [APP-06] — `app/(app)/schedule.tsx`: day-grouped entries, create/edit/save/cancel, per-day Skip with Undo and delete; `getSchedule` filters skipped occurrences unless `includeSkipped=true`, and `schedule-exceptions.test.ts` covers the server behavior. Device smoke test remains
 - [ ] 🔴 Push notification registration and handling [APP-23] — 2 d — registration and tap routing are code-complete in `apps/mobile/src/notifications.ts` + `app/(app)/_layout.tsx`: EAS project linked, sign-out revokes the token and clears local schedules, cold-start responses are handled once, and reminder/class/deadline/nudge/class-note/pending-action taps route explicitly. Unchecked because no development build or physical device has verified delivery and taps
 - [x] 🟡 Local notification fallback [APP-29] — 2 d — `syncLocalReminderNotifications` schedules upcoming active reminders with `expo-notifications` only when Expo push registration is unavailable (web, simulator, missing EAS project id), cancelling and rebuilding the queue when the reminder list changes; local schedules are cancelled once push registration succeeds and re-checked while scheduling
 - [x] 🟡 Device/connection status UI [APP-27] — `app/(app)/devices.tsx` shows a per-device status pill and last-seen; status refreshes only on pull-to-refresh, not through the app WebSocket
-- [x] 🔴 Settings and privacy: quiet hours, data export/delete request [APP-13, FR-ACC-06] — `app/(app)/settings.tsx`: identity, quiet hours, wake phrase, nudges (0–20 per day, matching the server's zod bound), cloud-AI-for-docs, export via the system share sheet with oversize handling, two-step delete + sign out; partial: saving identity/preferences does not refresh `auth.user`, so nav labels and other user-derived UI stay stale until restart
+- [x] 🔴 Settings and privacy: quiet hours, data export/delete request [APP-13, FR-ACC-06] — `app/(app)/settings.tsx`: identity, quiet hours, wake phrase, nudges (0–20 per day, matching the server's zod bound), cloud-AI-for-docs, export via the system share sheet with oversize handling, two-step delete + sign out. The `/users/me` query result is synced into Redux `auth.user`, so name/locale changes propagate after save
 - [x] 🔴 Account deletion job (PostgreSQL, files, later vectors) [FR-ACC-06] — 2 d — `deleteAccountData` removes Qdrant points when RAG is configured, deletes temporary upload files, then deletes the user row so PostgreSQL cascades owned rows; `DELETE /users/me` returns files/vectors counts and `account-deletion.test.ts` covers success, missing files and unconfigured RAG
 
 ### R2.6 Release
@@ -262,11 +268,11 @@ over the existing device WebSocket plus Expo push when the user has registered t
 
 ### R3.5 Mobile app
 
-- [x] 🔴 Documents screen: upload (files), subjects, status, delete [APP-08] — `app/(app)/documents.tsx` uploads PDF, DOCX, PPTX, text/markdown and images via `expo-document-picker`; it shows parsing/OCR/chunking/embedding status, retries failures and re-indexes indexed documents. Status advances only after a manual refresh; there is no document open/download action
-- [ ] 🔴 Exams and plan screen with approve/edit [APP-07] — `app/(app)/exams.tsx`: exam list with countdowns, activate (draft → active), generate plan, approve plan by PLAN id (creates todos + a daily reminder), readiness bar and Recalculate button; the generated plan lives only in component state, so approve/recalculate disappear after reload and are unavailable for plans created through chat/tools; plan task titles are placeholders
+- [x] 🔴 Documents screen: upload (files), subjects, status, delete [APP-08] — `app/(app)/documents.tsx` uploads PDF, DOCX, PPTX, text/markdown and images via `expo-document-picker`; it shows parsing/OCR/chunking/embedding status, retries failures and re-indexes indexed documents. It refetches on focus and polls every 4 s while a document is non-terminal; there is still no document open/download action
+- [ ] 🔴 Exams and plan screen with approve/edit [APP-07] — `app/(app)/exams.tsx`: exam list with countdowns, activate (draft → active), generate plan, approve by plan id (creates todos + a daily reminder), readiness bar and Recalculate button. Plans are hydrated from `GET /exams/:id/plan`, survive reload, and support `/exams?examId=...` deep links; `study-plan-approval.test.ts` covers the server flow. Plan task titles are placeholders and device smoke remains
 - [x] 🔴 Quiz runner and history [APP-09] — 4 d — `app/(app)/quizzes.tsx` generates a real quiz, fetches its questions, collects answers, shows the score with per-question review/explanation, and lists past attempts
-- [ ] 🔴 Chat: rich cards (plans, quizzes, tappable citations) — 3 d — `buildDisplayContent` emits quiz cards (`generate_quiz`), study-plan cards (`create_study_plan`/`approve_study_plan`) and citation cards from `search_documents` with source/page/score; plan and quiz cards route to their list screens, but citation rows are plain text and only the whole Sources card opens `/documents`, so “tappable citations” is not met. Confirmation cards are also non-actionable.
-- [ ] 🟡 i18n and right-to-left support [APP-28] — 3 d — foundation added: `src/i18n` normalizes en/hi, translates the five tab labels, records text direction, calls `I18nManager.allowRTL`, and onboarding/settings store `en`/`hi`; remaining screens, alerts and validation messages are hardcoded English, device locale is ignored, `textDirection()` is unused and no RTL language ships — **Phase 6 in progress**: i18n dictionaries complete (50+ keys en+hi), layout/activity/approvals/chat/settings/tasks/reminders/schedule screens updated to use `t()`. Remaining: exams, insights, documents screens + date/number formatting + RTL smoke test — **Phase 6 in progress**: adding translation keys, updating screens to use `t()`, localizing dates/numbers, forced-RTL smoke test — **In progress for Phase 6**: replacing static strings, localizing dates/numbers, and forced-RTL smoke test
+- [x] 🔴 Chat: rich cards (plans, quizzes, tappable citations) — 3 d — `buildDisplayContent` emits quiz cards (`generate_quiz`), study-plan cards (`create_study_plan`/`approve_study_plan`) and citation cards from `search_documents` with source/page/score; plan and quiz cards route to their list screens, citation rows request a signed download URL and open it at `#page=N`, and confirmation cards open the matching pending action in Approvals. On-device verification remains in P2.
+- [ ] 🟡 i18n and right-to-left support [APP-28] — 3 d — `src/i18n` now has typed en/hi dictionaries (124 keys) with `{{placeholder}}` interpolation, device-locale fallback, `I18nManager.allowRTL` and a `useTranslation` hook; the tab layout plus activity, approvals, chat, exams, reminders, schedule, settings and tasks use the hook. Remaining: replace hardcoded strings in the other screens, localize dates/numbers, and run a forced-RTL smoke test; no RTL language ships
 - [ ] 🟡 Second voice language: STT/TTS/wake word [FR-VOI-09] — 4 d — English and Hindi are configured for STT and TTS: the user locale flows to STT, the LLM prompt and `TTS_VOICE_MAP` (`hi_IN-pratham-medium`), and the TTS container downloads both voices via `TTS_VOICES`. Wake-word vocabulary is firmware-side and blocked on hardware, so this stays open
 
 ### R3.6 Release
@@ -349,19 +355,21 @@ Full report: [`report.md`](report.md). The app typechecks and lints, and all mob
 
 ### P0 — runtime and configuration blockers
 
-- [x] 🔴 Set production `EXPO_PUBLIC_API_URL` for the EAS profiles; verify push registration, cold-start tap routing, nudge routing and sign-out token revocation on a development build
+- [ ] 🔴 Set a reachable production `EXPO_PUBLIC_API_URL` and verify push registration, cold-start tap routing, nudge routing and sign-out token revocation on a development build — `eas.json` now defines the variable, but its targets (`api.robo.ai`, `api.robo.ai.dev`) are undocumented placeholders: `api.robo.ai` did not resolve and `api.robo.ai.dev/health` timed out on 2026-11-01. No development build has verified the runtime checks
 - [x] ⏭ APP-02 QR/BLE/Wi-Fi provisioning — **Descoped for v1 (2026-10-30):** app-side QR scan, BLE/Wi-Fi provisioning and the `robo://pair` route are not shipping; pairing/status screens remain
 
-### P1 — checked items that still need completion
+### P1 — audit follow-ups
 
-- [ ] 🔴 Schedule: add edit UI and make exceptions suppress entries in Schedule and Home
-- [ ] 🔴 Home: show the next class across days and include draft exams in the countdown
-- [ ] 🔴 Exams: add a persisted plan read endpoint and restore approve/recalculate after reload and for chat-created plans
-- [x] 🟡 Chat: make citation rows individually tappable, persist/restore history, and harden stop/error/timeout handling
-- [ ] 🟡 Vision: add camera capture and permission handling, or update the FRD/todo to library-only
-- [ ] 🟡 Documents: poll processing status or refresh on focus so parsing/OCR/embedding progress is visible
-- [ ] 🟡 Settings: refresh `auth.user` after preference saves
-- [ ] 🟡 i18n/RTL: translate the remaining screens and activate RTL before shipping an RTL locale
+Code fixes in this list are complete; on-device verification is tracked under P2.
+
+- [x] 🔴 Schedule: add edit UI and make exceptions suppress entries in Schedule and Home — edit/save/cancel, per-day Skip with Undo; `getSchedule` filters skipped occurrences and `schedule-exceptions.test.ts` covers it
+- [x] 🔴 Home: show the next class across days and include draft exams in the countdown — implemented in `app/(app)/index.tsx`
+- [x] 🔴 Exams: add a persisted plan read endpoint and restore approve/recalculate after reload and for chat-created plans — `GET /exams/:id/plan`, Plan cache hydration and `?examId=` deep links; `study-plan-approval.test.ts` covers it
+- [x] 🟡 Chat: make citation rows individually tappable, persist/restore history, and harden stop/error/timeout handling — citation rows open a signed document URL at the page; conversation hydration and stream cancellation/timeouts are implemented
+- [x] 🟡 Vision: add camera capture and permission handling, or update the FRD/todo to library-only — camera permission is enabled and `vision.tsx` offers back-camera capture plus library selection
+- [x] 🟡 Documents: poll processing status or refresh on focus so parsing/OCR/embedding progress is visible — refetch on focus and 4 s polling while non-terminal
+- [x] 🟡 Settings: refresh `auth.user` after preference saves — `/users/me` syncs into Redux `auth.user`
+- [ ] 🟡 i18n/RTL: translate the remaining screens and activate RTL before shipping an RTL locale — dictionaries and `useTranslation` are wired for nine screens; the rest remain hardcoded
 
 ### P2 — release verification
 
@@ -435,7 +443,7 @@ Highest-risk items to start early: wake-word accuracy on the chosen hardware, en
 2. [ ] Order hardware (P0.2)
 3. [ ] Create accounts and keys (P0.3)
 4. [ ] Monorepo, native services, CI (P0.4)
-5. [ ] Voice spike: record and play back on ESP32-S3 (P0.5)
+5. [ ] Voice spike: record and play back on the classic ESP32 Dev Module (P0.5)
 6. [ ] Latency spike on a laptop: Whisper → LLM → Piper (P0.5)
 7. [ ] Expo development build with BLE scan (P0.5)
 8. [x] Express skeleton + Prisma + auth (R1.2)

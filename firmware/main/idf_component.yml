@@ -1,0 +1,6 @@
+dependencies:
+  idf: ">=5.2"
+  espressif/esp_websocket_client: "^1.2.0"
+  espressif/esp-sr: "^2.0.0"
+  espressif/led_strip: "^2.5.0"
+  lvgl/lvgl: "~8.3.11"

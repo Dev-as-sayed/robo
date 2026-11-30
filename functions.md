@@ -6,7 +6,7 @@
 | **Document version**   | 2.0 (Draft)                                                                                                                                                                                                                                           |
 | **Date**               | 14 Oct 2026                                                                                                                                                                                                                                           |
 | **Replaces / extends** | `Student_Assistant_FRD.md` (v1). Product scope is unchanged; v2 binds every requirement to the technology choices in `stack.md`                                                                                                                       |
-| **Stack baseline**     | Expo (React Native, TypeScript) · Express (TypeScript) · LangChain.js + LangGraph.js · PostgreSQL (Prisma) · Qdrant · Redis + BullMQ · WebSocket (`ws`) · Gemini / Groq / OpenRouter / Ollama · Whisper + Piper · ESP32-S3 (ESP-IDF, ESP-ADF, ESP-SR) |
+| **Stack baseline**     | Expo (React Native, TypeScript) · Express (TypeScript) · LangChain.js + LangGraph.js · PostgreSQL (Prisma) · Qdrant · Redis + BullMQ · WebSocket (`ws`) · Gemini / Groq / OpenRouter / Ollama · Whisper + Piper · ESP32 Dev Module (ESP-IDF, ESP-ADF, ESP-SR) |
 
 ---
 
@@ -25,7 +25,7 @@
    - 4.7 Agent Tool Specifications
    - 4.8 Document and RAG Pipeline (Qdrant)
    - 4.9 Jobs, Scheduling and Notifications
-   - 4.10 Firmware (ESP32-S3)
+   - 4.10 Firmware (ESP32 Dev Module)
 5. [Data Requirements](#5-data-requirements)
 6. [Non-Functional Requirements](#6-non-functional-requirements)
 7. [Release Plan and Management](#7-release-plan-and-management)
@@ -448,10 +448,12 @@ Every tool has a Zod input schema, a Zod output schema, ownership checks and an 
 | JOB-09 | A cleanup job removes expired pending actions, old transcripts according to retention settings, and orphaned files/vectors.                                                                      | M   | R3  |
 | JOB-10 | Reminder delivery latency target: within 30 seconds of scheduled time for 99% of reminders.                                                                                                      | M   | R2  |
 
-### 4.10 Firmware (ESP32-S3)
+### 4.10 Firmware (classic ESP32 Dev Module)
 
 | ID    | Requirement                                                                                                                     | Pri | Rel |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------- | --- | --- |
+**Implementation note (2026-11-02):** the firmware targets a classic ESP32 Dev Module (4 MB flash, no PSRAM). FW-03 wake-word detection is implemented but disabled by default on this board; button-triggered capture is the supported launch path until PSRAM/model-partition capacity is validated.
+
 | FW-01 | Boot sequence: load settings from NVS, connect to Wi-Fi, open WebSocket, send `hello`, show status.                             | M   | R1  |
 | FW-02 | BLE Wi-Fi provisioning using ESP-IDF `wifi_provisioning`, compatible with the Expo app flow; credentials stored in NVS.         | M   | R1  |
 | FW-03 | Audio capture via I2S with echo/noise processing (ESP-SR AFE) and wake-word detection (ESP-SR).                                 | M   | R1  |
@@ -547,7 +549,7 @@ DailyStats      id, userId, date, studyMinutes, tasksDone, tasksMissed, quizAvg
 | NFR-07 | Isolation       | Automated tests prove one user cannot read another user's rows, files or vectors.                                                     |
 | NFR-08 | AI quality      | ≥ 90% correct tool selection and ≥ 90% grounded answers on the regression set for any model enabled for production.                   |
 | NFR-09 | Cost            | Free-tier usage is tracked; the system degrades gracefully (shorter answers, fallback models) instead of failing when quotas run out. |
-| NFR-10 | Compatibility   | Android 10+ primary; iOS secondary; ESP32-S3 with PSRAM.                                                                              |
+| NFR-10 | Compatibility   | Android 10+ primary; iOS secondary; classic ESP32 Dev Module (4 MB, no PSRAM); PSRAM optional for wake word.                                                                              |
 | NFR-11 | Scalability     | Initial deployment supports 10,000 registered users and 500 concurrent device sessions on a single host without redesign.          |
 | NFR-12 | Observability   | Structured logs, Sentry for errors, Langfuse for AI traces, device telemetry.                                                         |
 | NFR-13 | Maintainability | Shared Zod schemas in `packages/shared`; tool contracts versioned and tested; CI runs lint, tests and builds.                         |
@@ -640,7 +642,7 @@ R1 plus the essentials of R2: voice chat, todos, reminders, class schedule with 
 | R-05 | Expo limits for native features (BLE, direct calls).                       | Development builds from the start; native calls limited to intents; wrap native modules.  |
 | R-06 | Cross-user data leak through vector search.                                | Single retrieval helper with mandatory `userId` filter; isolation tests (RAG-06, NFR-07). |
 | R-07 | Reminder reliability (phone battery optimization, device offline).         | Server-side scheduling, push plus device delivery, local device cache.                    |
-| R-08 | Hardware audio quality or wake-word accuracy on ESP32-S3.                  | Early hardware prototype; evaluate a dual-mic array.                                      |
+| R-08 | Hardware audio quality or wake-word accuracy on ESP32.                  | Early hardware prototype; evaluate a dual-mic array.                                      |
 | R-09 | Scope too large for the team.                                              | MVP in §7.2; strict change control.                                                       |
 | R-10 | Self-hosted Whisper/Piper/Ollama need more server resources than expected. | Start with hosted free APIs for STT/LLM; move workloads to local hardware progressively.  |
 

@@ -100,6 +100,55 @@ const en = {
   "profile.quiet_hours": "Quiet hours",
   "profile.nudges": "Nudges per day",
 
+  "activity.success": "Success",
+  "activity.error": "Error",
+  "activity.needs_confirmation": "Needs confirmation",
+  "activity.filter.all": "All",
+  "activity.filter.errors": "Errors",
+
+  "tasks.filter.open": "Open",
+  "tasks.filter.all": "All",
+  "tasks.filter.done": "Done",
+  "tasks.priority.urgent": "Urgent",
+
+  "reminders.filter.active": "Active",
+  "reminders.filter.snoozed": "Snoozed",
+  "reminders.filter.completed": "Done",
+  "reminders.filter.all": "All",
+  "reminders.channel.device": "Device",
+  "reminders.channel.phone": "Phone",
+  "reminders.channel.push": "Push",
+  "reminders.linked.none": "None",
+  "reminders.linked.todo": "To-do",
+  "reminders.linked.exam": "Exam",
+  "reminders.linked.schedule": "Schedule",
+  "reminders.delete": "Delete",
+
+  "exam.give_subject": "Give the exam a subject.",
+  "exam.use_date": "Use a date like 2026-12-15.",
+  "exam.could_not_save": "Robo could not save that exam. Try again.",
+  "exam.could_not_activate": "Robo could not activate this exam.",
+  "exam.could_not_generate_plan":
+    "Robo could not build a study plan for this exam.",
+  "exam.could_not_approve": "Robo could not approve this plan.",
+  "exam.plan_updated": "Plan updated",
+  "exam.every_task_complete": "Every remaining task is already complete.",
+  "exam.reschedule_summary": "{{tasks}} remaining tasks over {{days}} days.",
+  "exam.could_not_recalculate": "Robo could not recalculate this plan.",
+  "exam.could_not_revision_summary":
+    "Robo could not build a revision summary.",
+  "exam.could_not_check_readiness":
+    "Robo could not check readiness for this exam.",
+  "exam.delete_exam": "Delete exam",
+  "exam.no_exams_yet": "No exams yet.",
+  "exam.add_exam_and_plan":
+    "Add an exam below and Robo can build a study plan for it.",
+  "exam.activate_exam": "Activate exam",
+  "exam.tasks_per_day": "Tasks per day",
+  "exam.generate_plan": "Generate study plan",
+  "exam.approve_plan": "Approve plan",
+  "exam.recalculate_remaining": "Recalculate remaining",
+
   "voice.title": "Voice",
   "voice.no_pairing": "No device paired",
   "voice.pairing_code": "Pairing code",
@@ -131,13 +180,13 @@ const hi: Record<TranslationKey, string> = {
   "chat.history": "इतिहास",
 
   "approvals.title": "पुष्टि करें",
-  "approvals.nothing_waiting": "के लिए प्रतीक्षा करने के लिए कुछ नहीं।",
-  "approvals.prepare_call": "कॉल prepare करें",
-  "approvals.prepare_message": "संदेश prepare करें",
+  "approvals.nothing_waiting": "स्वीकृति के लिए कुछ लंबित नहीं है।",
+  "approvals.prepare_call": "कॉल तैयार करें",
+  "approvals.prepare_message": "संदेश तैयार करें",
   "approvals.call": "कॉल करें",
   "approvals.text": "टेक्स्ट करें",
-  "approvals.email": "ईमेल करें",
-  "approvals.whatsapp": "व्हाट्सएप करें",
+  "approvals.email": "ईमेल",
+  "approvals.whatsapp": "व्हाट्सएप",
 
   "exam.activate": "प्रभावी करें",
   "exam.recalculate": "रीकैलकुलेट करें",
@@ -154,22 +203,22 @@ const hi: Record<TranslationKey, string> = {
   "settings.sign_out": "साइन आउट करें",
 
   "tasks.title": "कार्य",
-  "tasks.no_tasks": "नहीं कोई कार्य",
+  "tasks.no_tasks": "कोई कार्य नहीं",
   "tasks.create": "कार्य बनाएं",
   "tasks.priority.high": "उच्च",
   "tasks.priority.medium": "मध्यम",
   "tasks.priority.low": "निम्न",
 
   "reminders.title": "याद दिलाएं",
-  "reminders.snooze": "डु ऑफ करें",
+  "reminders.snooze": "स्नूज़ करें",
   "reminders.channels": "चैनल्स",
 
-  "schedule.title": "क्रम",
+  "schedule.title": "समय-सारणी",
   "schedule.skip_today": "आज छोड़ें",
   "schedule.no_entries": "कोई कक्षाएं निर्धारित नहीं",
   "schedule.delete_entry": "एंट्री हटाएं",
   "schedule.no_scheduled": "कोई शेड्यूल नहीं",
-  "schedule.add_first_class_below": "अपनी पहली कक्षा या evento जोड़ें नीचे",
+  "schedule.add_first_class_below": "अपनी पहली कक्षा या कार्यक्रम नीचे जोड़ें।",
   "schedule.skip": "छोड़ें",
   "schedule.undo_skip": "स्किप रद्द करें",
   "schedule.delete": "हटाएं",
@@ -177,7 +226,7 @@ const hi: Record<TranslationKey, string> = {
   "schedule.add_entry": "एंट्री जोड़ें",
   "schedule.refresh": "ताज़ा करें",
 
-  "insights.title": "आकर्षण",
+  "insights.title": "जानकारी",
   "insights.no_data": "कोई डेटा उपलब्ध नहीं",
   "insights.study_minutes": "अध्ययन मिनट",
   "insights.completed_tasks": "पूर्ण किए गए कार्य",
@@ -187,25 +236,71 @@ const hi: Record<TranslationKey, string> = {
 
   "documents.title": "दस्तावेज",
   "documents.upload": "अपलोड करें",
-  "documents.no_documents": "नहीं कोई दस्तावेज",
+  "documents.no_documents": "कोई दस्तावेज नहीं",
   "documents.parsing": "पार्सिंग…",
   "documents.ocr": "OCR…",
   "documents.chunking": "चंकिंग…",
   "documents.embedding": "एम्बेडिंग…",
   "documents.indexed": "इंडेक्स किया गया",
-  "documents.failed": "पक्षित",
+  "documents.failed": "विफल",
 
   "profile.name": "नाम",
   "profile.locale": "स्थान",
   "profile.quiet_hours": "शांत घंटे",
-  "profile.nudges": "दिन में नेडल्स",
+  "profile.nudges": "दिन में सूचनाएं",
+
+  "activity.success": "सफल",
+  "activity.error": "त्रुटि",
+  "activity.needs_confirmation": "पुष्टि आवश्यक",
+  "activity.filter.all": "सभी",
+  "activity.filter.errors": "त्रुटियां",
+
+  "tasks.filter.open": "खुले",
+  "tasks.filter.all": "सभी",
+  "tasks.filter.done": "पूर्ण",
+  "tasks.priority.urgent": "अत्यावश्यक",
+
+  "reminders.filter.active": "सक्रिय",
+  "reminders.filter.snoozed": "स्नूज़ किए गए",
+  "reminders.filter.completed": "पूर्ण",
+  "reminders.filter.all": "सभी",
+  "reminders.channel.device": "डिवाइस",
+  "reminders.channel.phone": "फ़ोन",
+  "reminders.channel.push": "पुश",
+  "reminders.linked.none": "कोई नहीं",
+  "reminders.linked.todo": "कार्य",
+  "reminders.linked.exam": "परीक्षा",
+  "reminders.linked.schedule": "समय-सारणी",
+  "reminders.delete": "हटाएं",
+
+  "exam.give_subject": "परीक्षा का विषय दर्ज करें।",
+  "exam.use_date": "2026-12-15 जैसी तारीख दर्ज करें।",
+  "exam.could_not_save": "रोबो यह परीक्षा सहेज नहीं सका। फिर से प्रयास करें।",
+  "exam.could_not_activate": "रोबो इस परीक्षा को सक्रिय नहीं कर सका।",
+  "exam.could_not_generate_plan":
+    "रोबो इस परीक्षा के लिए अध्ययन योजना नहीं बना सका।",
+  "exam.could_not_approve": "रोबो इस योजना को स्वीकृत नहीं कर सका।",
+  "exam.plan_updated": "योजना अपडेट हो गई",
+  "exam.every_task_complete": "सभी शेष कार्य पहले ही पूर्ण हैं।",
+  "exam.reschedule_summary": "{{days}} दिनों में {{tasks}} शेष कार्य।",
+  "exam.could_not_recalculate": "रोबो इस योजना की पुनर्गणना नहीं कर सका।",
+  "exam.could_not_revision_summary": "रोबो रीविज़न सारांश नहीं बना सका।",
+  "exam.could_not_check_readiness":
+    "रोबो इस परीक्षा की तैयारी जांच नहीं कर सका।",
+  "exam.delete_exam": "परीक्षा हटाएं",
+  "exam.no_exams_yet": "अभी कोई परीक्षा नहीं।",
+  "exam.add_exam_and_plan":
+    "नीचे परीक्षा जोड़ें और रोबो उसकी अध्ययन योजना बनाएगा।",
+  "exam.activate_exam": "परीक्षा सक्रिय करें",
+  "exam.tasks_per_day": "प्रति दिन कार्य",
+  "exam.generate_plan": "अध्ययन योजना बनाएं",
+  "exam.approve_plan": "योजना स्वीकृत करें",
+  "exam.recalculate_remaining": "शेष की पुनर्गणना करें",
 
   "voice.title": "आवाज़",
-  "voice.no_pairing": "डिवाइस pairing नहीं",
+  "voice.no_pairing": "कोई डिवाइस पेयर नहीं",
   "voice.pairing_code": "पेयरिंग कोड",
 };
-
-type TranslationKey = keyof typeof en;
 
 const dictionaries: Record<SupportedLocale, Record<TranslationKey, string>> = {
   en,
@@ -221,11 +316,23 @@ export function normalizeLocale(locale: string | null | undefined): SupportedLoc
   return primary === "hi" ? "hi" : "en";
 }
 
+type TranslationValues = Record<string, string | number>;
+
+function interpolate(template: string, values?: TranslationValues): string {
+  if (!values) return template;
+
+  return template.replace(/\{\{(\w+)\}\}/g, (match, name: string) => {
+    const value = values[name];
+    return value === undefined ? match : String(value);
+  });
+}
+
 export function translate(
   locale: string | null | undefined,
-  key: TranslationKey
+  key: TranslationKey,
+  values?: TranslationValues
 ): string {
-  return dictionaries[normalizeLocale(locale)][key];
+  return interpolate(dictionaries[normalizeLocale(locale)][key], values);
 }
 
 export function textDirection(locale: string | null | undefined): "ltr" | "rtl" {
@@ -237,6 +344,7 @@ export function useTranslation() {
   return {
     locale: normalizeLocale(locale),
     direction: textDirection(locale),
-    t: (key: TranslationKey): string => translate(locale, key),
+    t: (key: TranslationKey, values?: TranslationValues): string =>
+      translate(locale, key, values),
   };
 }

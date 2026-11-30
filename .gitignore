@@ -37,3 +37,10 @@ __pycache__/
 *.pyc
 .venv/
 services/voice/*/.venv/
+
+# ESP-IDF generated output and managed dependencies
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/tests/**/sdkconfig
+firmware/managed_components/
+firmware/tests/*/managed_components/

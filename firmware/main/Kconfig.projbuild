@@ -1,0 +1,190 @@
+menu "Robo device firmware"
+
+    config ROBO_SERVER_URL
+        string "Default device WebSocket URL"
+        default "wss://robo.example.com/ws/device"
+        help
+            Used until the provisioning client writes a server URL to NVS.
+
+    config ROBO_DEVICE_TOKEN
+        string "Development device token (empty disables)"
+        default ""
+        help
+            Development only. When set, the firmware seeds this token into NVS
+            if no token is stored yet. This makes BLE setup possible with the
+            standard ESP provisioning app for Wi-Fi while the mobile app token
+            transfer is still unfinished. Do not ship a build with this set.
+
+    config ROBO_DEFAULT_LOCALE
+        string "Default locale"
+        default "en"
+
+    config ROBO_TIMEZONE
+        string "POSIX timezone"
+        default "UTC0"
+
+    config ROBO_ALLOW_INSECURE_WS
+        bool "Allow plain ws:// URLs"
+        default n
+
+    config ROBO_STARTUP_MESSAGE
+        string "Default OLED startup message"
+        default "Hello! I am Robo."
+
+    config ROBO_SERIAL_TEST_MODE
+        bool "Serial test mode (skip Wi-Fi, provisioning, and server)"
+        default y
+        help
+            Starts only the display, audio, and serial console so the hardware
+            can be tested without a server. Type 'help' in the serial monitor.
+            Disable this for normal cloud-connected operation.
+
+    config ROBO_ENABLE_DISPLAY
+        bool "Enable the I2C OLED display"
+        default y
+
+    choice ROBO_OLED_CONTROLLER
+        prompt "OLED controller"
+        default ROBO_OLED_CONTROLLER_SSD1306
+        help
+            Select the controller in your 128x64 I2C OLED module. Most 0.96"
+            modules use SSD1306; some 1.3" modules use SH1106.
+
+        config ROBO_OLED_CONTROLLER_SSD1306
+            bool "SSD1306"
+
+        config ROBO_OLED_CONTROLLER_SH1106
+            bool "SH1106"
+    endchoice
+
+    config ROBO_DISPLAY_WIDTH
+        int "Display width"
+        default 128
+
+    config ROBO_DISPLAY_HEIGHT
+        int "Display height"
+        default 64
+
+    config ROBO_DISPLAY_I2C_SDA_GPIO
+        int "OLED I2C SDA GPIO"
+        default 21
+
+    config ROBO_DISPLAY_I2C_SCL_GPIO
+        int "OLED I2C SCL GPIO"
+        default 22
+
+    config ROBO_DISPLAY_I2C_ADDR
+        hex "OLED I2C address"
+        default 0x3C
+
+    config ROBO_DISPLAY_I2C_HZ
+        int "OLED I2C clock in Hz"
+        default 400000
+
+    config ROBO_I2S_BCLK_GPIO
+        int "Shared I2S BCLK GPIO (MAX98357A + INMP441)"
+        default 26
+
+    config ROBO_I2S_WS_GPIO
+        int "Shared I2S WS/LRC GPIO (MAX98357A + INMP441)"
+        default 25
+
+    config ROBO_I2S_DOUT_GPIO
+        int "I2S data out GPIO (MAX98357A DIN)"
+        default 27
+
+    config ROBO_I2S_DIN_GPIO
+        int "I2S data in GPIO (INMP441 SD)"
+        default 33
+
+    config ROBO_MIC_CHANNELS
+        int "Microphone channel count"
+        default 1
+        range 1 2
+
+    config ROBO_SPK_ENABLE_GPIO
+        int "Speaker amplifier enable GPIO (-1 to disable)"
+        default -1
+
+    config ROBO_ENABLE_WAKE_WORD
+        bool "Enable ESP-SR AFE and WakeNet"
+        default n
+        help
+            WakeNet9 is CPU and memory intensive on the classic ESP32. Enable
+            this only after adding a model partition and suitable PSRAM.
+
+    config ROBO_WAKE_WORD_COOLDOWN_MS
+        int "Wake word cooldown in milliseconds"
+        default 2000
+
+    config ROBO_AUDIO_SILENCE_MS
+        int "End-of-speech silence in milliseconds"
+        default 800
+
+    config ROBO_AUDIO_NO_SPEECH_MS
+        int "End a turn after this much silence without speech"
+        default 5000
+
+    config ROBO_AUDIO_TURN_TIMEOUT_MS
+        int "Maximum voice turn length"
+        default 15000
+
+    config ROBO_AUDIO_VAD_THRESHOLD
+        int "Local RMS speech threshold"
+        default 500
+
+    config ROBO_BTN_TALK_GPIO
+        int "Talk button GPIO (-1 to disable)"
+        default 0
+
+    config ROBO_BTN_STUDY_GPIO
+        int "Study button GPIO (-1 to disable)"
+        default 32
+
+    config ROBO_BTN_MUTE_GPIO
+        int "Mute switch GPIO (-1 to disable)"
+        default -1
+
+    config ROBO_BTN_VOLUME_UP_GPIO
+        int "Volume up button GPIO (-1 to disable)"
+        default -1
+
+    config ROBO_BTN_VOLUME_DOWN_GPIO
+        int "Volume down button GPIO (-1 to disable)"
+        default -1
+
+    config ROBO_BTN_FACTORY_RESET_GPIO
+        int "Factory reset button GPIO (-1 to use talk+study hold)"
+        default -1
+
+    config ROBO_FACTORY_RESET_HOLD_MS
+        int "Factory reset hold time"
+        default 10000
+
+    config ROBO_LED_STRIP_GPIO
+        int "WS2812 status LED GPIO (-1 to disable)"
+        default -1
+
+    config ROBO_LED_BRIGHTNESS
+        int "Status LED brightness (0-255)"
+        default 48
+        range 0 255
+
+    config ROBO_BATTERY_ADC_CHANNEL
+        int "Battery ADC channel (-1 to disable)"
+        default -1
+
+    config ROBO_BATTERY_ADC_DIVIDER
+        int "Battery ADC divider numerator x10"
+        default 20
+
+    config ROBO_OTA_MANIFEST_URL
+        string "Signed OTA manifest URL"
+        default ""
+
+    config ROBO_OTA_POLL_HOURS
+        int "OTA manifest poll interval in hours"
+        default 6
+        range 1 168
+
+endmenu

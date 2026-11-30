@@ -60,24 +60,32 @@ const envSchema = z.object({
   GROQ_API_KEY: z.string().trim().optional(),
   OPENROUTER_API_KEY: z.string().trim().optional(),
   OPENROUTER_BASE_URL: z.string().url().default("https://openrouter.ai/api/v1"),
+  DEEPSEEK_API_KEY: z.string().trim().optional(),
+  DEEPSEEK_BASE_URL: z.string().url().default("https://api.deepseek.com/v1"),
   OLLAMA_BASE_URL: z.string().url().optional(),
+  LLM_CHAT_TALK_CHAIN: z
+    .string()
+    .min(1)
+    .default(
+      "groq:llama-3.3-70b-versatile,gemini:gemini-2.5-flash,deepseek:deepseek-chat,openrouter:meta-llama/llama-3.3-70b-instruct:free,ollama:llama3.2"
+    ),
   LLM_VOICE_CHAT_CHAIN: z
     .string()
     .min(1)
     .default(
-      "groq:llama-3.3-70b-versatile,gemini:gemini-2.5-flash,openrouter:meta-llama/llama-3.3-70b-instruct:free,ollama:llama3.2"
+      "groq:llama-3.3-70b-versatile,gemini:gemini-2.5-flash,openrouter:meta-llama/llama-3.3-70b-instruct:free,deepseek:deepseek-chat,ollama:llama3.2"
     ),
   LLM_AGENT_TOOLS_CHAIN: z
     .string()
     .min(1)
     .default(
-      "gemini:gemini-2.5-flash,groq:llama-3.3-70b-versatile,openrouter:meta-llama/llama-3.3-70b-instruct:free,ollama:llama3.2"
+      "gemini:gemini-2.5-flash,groq:llama-3.3-70b-versatile,openrouter:meta-llama/llama-3.3-70b-instruct:free,deepseek:deepseek-chat,ollama:llama3.2"
     ),
   LLM_STRUCTURED_CHAIN: z
     .string()
     .min(1)
     .default(
-      "gemini:gemini-2.5-flash,groq:llama-3.3-70b-versatile,openrouter:meta-llama/llama-3.3-70b-instruct:free,ollama:llama3.2"
+      "gemini:gemini-2.5-flash,groq:llama-3.3-70b-versatile,openrouter:meta-llama/llama-3.3-70b-instruct:free,deepseek:deepseek-chat,ollama:llama3.2"
     ),
   LLM_VISION_CHAIN: z.string().min(1).default("gemini:gemini-2.5-flash"),
   LLM_PRIVATE_DOCS_CHAIN: z.string().min(1).default("ollama:llama3.2"),

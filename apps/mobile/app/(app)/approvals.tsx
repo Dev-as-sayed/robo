@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useTranslation } from "@/i18n";
 import { Card } from "@/components/Card";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
@@ -40,6 +41,7 @@ function expiryLabel(action: PendingAction): string {
 
 export default function ApprovalsScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const { actionId } = useLocalSearchParams<{ actionId?: string }>();
   const { data: actions, isLoading, isError, error, refetch } = usePendingActionsQuery();
   const [confirmAction] = useConfirmPendingActionMutation();

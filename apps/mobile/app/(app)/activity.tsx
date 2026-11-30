@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { t } from "@/i18n";
+import { useTranslation } from "@/i18n";
 import { Card } from "@/components/Card";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
@@ -22,18 +22,6 @@ const statusTones: Record<ActionLogStatus, PillTone> = {
   ERROR: "danger",
   CONFIRMATION_REQUIRED: "warning",
 };
-
-const statusLabels: Record<ActionLogStatus, string> = {
-  SUCCESS: t("app.error"),  // Will be overridden - keep as placeholder for now
-  ERROR: t("app.error"),
-  CONFIRMATION_REQUIRED: t("approvals.prepare_call"),
-};
-
-const filterOptions: Option<StatusFilter>[] = [
-  { value: "all", label: t("app.empty_state") },
-  { value: "SUCCESS", label: t("app.empty_state") },
-  { value: "ERROR", label: t("app.empty_state") },
-];
 
 const limitOptions: Option<LimitChoice>[] = [
   { value: "25", label: "Latest 25" },
@@ -125,8 +113,15 @@ function DetailBlock({
 }
 
 function LogRow({ entry }: { entry: ActionLogEntry }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [full, setFull] = useState(false);
+
+  const statusLabels: Record<ActionLogStatus, string> = {
+    SUCCESS: t("activity.success"),
+    ERROR: t("activity.error"),
+    CONFIRMATION_REQUIRED: t("activity.needs_confirmation"),
+  };
 
   const hasError = Boolean(entry.error);
   const hiddenChars =
@@ -198,6 +193,13 @@ function LogRow({ entry }: { entry: ActionLogEntry }) {
 
 export default function ActivityScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
+
+  const filterOptions: Option<StatusFilter>[] = [
+    { value: "all", label: t("activity.filter.all") },
+    { value: "SUCCESS", label: t("activity.success") },
+    { value: "ERROR", label: t("activity.filter.errors") },
+  ];
 
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [limit, setLimit] = useState<LimitChoice>("50");

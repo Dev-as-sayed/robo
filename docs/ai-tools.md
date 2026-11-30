@@ -73,6 +73,7 @@ Robo is a student assistant. The agent reads and changes the student's own data 
 | Agent memory | `PostgresSaver` checkpointer, thread id = conversation id |
 | Short-term history | `Conversation` and `Message` tables |
 | Model routing | `getChatModel(task)` and `getChatModels(task)` with configurable provider chains |
+| Turn routing | `classifyChatIntent()` sends casual app talk to `LLM_CHAT_TALK_CHAIN`, device talk to `LLM_VOICE_CHAT_CHAIN`, and commands/personal-data questions to the tool-using agent |
 | Agent fallback | All configured models are bound to the same tools and wrapped with `.withFallbacks` |
 | Structured output | `generateStructured(schema, prompt)` retries the configured structured chain |
 | Embeddings | `OllamaEmbeddings`, default `bge-m3` |
@@ -87,7 +88,7 @@ Required for the agent:
 
 ```dotenv
 DATABASE_URL=postgresql://...
-LLM_AGENT_TOOLS_CHAIN=gemini:gemini-2.5-flash,groq:llama-3.3-70b-versatile,openrouter:meta-llama/llama-3.3-70b-instruct:free,ollama:llama3.2
+LLM_AGENT_TOOLS_CHAIN=gemini:gemini-2.5-flash,groq:llama-3.3-70b-versatile,openrouter:meta-llama/llama-3.3-70b-instruct:free,deepseek:deepseek-chat,ollama:llama3.2
 AI_AGENT_STEP_LIMIT=8
 ```
 

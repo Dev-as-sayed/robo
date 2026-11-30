@@ -1,4 +1,4 @@
-# ESP32-S3 Secure Boot and OTA Plan
+# ESP32 Secure Boot and OTA Plan
 
 ## Goals
 
@@ -15,7 +15,7 @@
 3. Second-stage bootloader verifies the application image.
 4. Application verifies OTA metadata before marking an image valid.
 
-Use ESP-IDF Secure Boot v2 (RSA-3072 or ECDSA) and enable flash encryption in
+Use ESP-IDF Secure Boot (v1 RSA-3072 on classic ESP32; v2 where supported) and enable flash encryption in
 release mode. Keep the signing key offline in an HSM or encrypted hardware token;
 never commit it or place it in CI variables that are available to pull requests.
 
@@ -40,21 +40,21 @@ holds the signing credential and requires human approval.
 
 ## Rollback protection
 
-- Store a monotonic security version in eFuse.
+- Store a monotonic security version in eFuse. The current development firmware stores it in NVS; that is not tamper-proof and must move to eFuse before release.
 - Reject manifests below the installed security version.
 - Mark a new image valid only after boot, network connection and a self-test.
 - If the self-test fails, boot the previous slot and report the failure.
 
 ## Provisioning
 
-- Generate the device key pair in the ESP32-S3 hardware crypto peripheral.
+- Generate the device key pair in the ESP32 hardware crypto peripheral.
 - Print only a public device identifier in the QR code.
 - Pair with a short-lived, one-time code stored hashed on the server.
 - Never expose the device token in logs, QR codes or the app UI.
 
 ## Production steps (not yet executed)
 
-- [ ] Buy and inventory target ESP32-S3 modules.
+- [ ] Buy and inventory target classic ESP32 Dev Module boards.
 - [ ] Create offline signing keys and document custodians.
 - [ ] Build and flash a secure-boot development unit.
 - [ ] Verify unsigned images are rejected.
