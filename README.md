@@ -160,6 +160,7 @@ pnpm --dir apps/mobile lint
 - [`functions.md`](functions.md) — functional requirements
 - [`todo.md`](todo.md) — delivery plan and progress
 - [`docs/ai-tools.md`](docs/ai-tools.md) — agent tools and AI setup
+- [`docs/ble-provisioning.md`](docs/ble-provisioning.md) — in-app BLE setup, GATT layout and test checklist
 - [`docs/device-gateway.md`](docs/device-gateway.md) — device WebSocket protocol and audio turns
 - [`docs/voice-pipeline.md`](docs/voice-pipeline.md) — STT/TTS contracts and voice turn behavior
 - [`docs/user-guide.md`](docs/user-guide.md) — end-user guide for the mobile app

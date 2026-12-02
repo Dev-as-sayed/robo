@@ -43,7 +43,5 @@ idf_component_register(
         lvgl
         mbedtls
         nvs_flash
-        protocomm
         spi_flash
-        wifi_provisioning
 )

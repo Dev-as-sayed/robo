@@ -45,6 +45,13 @@
             "backgroundColor": "#07111F"
           }
         }
+      ],
+      [
+        "react-native-ble-plx",
+        {
+          "neverForLocation": true,
+          "bluetoothAlwaysPermission": "Robo uses Bluetooth only while setting up your speaker."
+        }
       ]
     ],
     "experiments": {

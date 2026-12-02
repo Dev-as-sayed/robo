@@ -140,6 +140,9 @@ void app_main(void)
 
     err = wifi_manager_start();
     if (err != ESP_OK) {
+        if (provisioning_is_active()) {
+            provisioning_notify("error:wifi");
+        }
         restart_with_error("Wi-Fi start", err);
     }
 

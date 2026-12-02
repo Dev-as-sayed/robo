@@ -15,6 +15,8 @@
 #define KEY_VOLUME "volume"
 #define KEY_OTA_SECURITY "ota_security"
 #define KEY_OTA_URL "ota_url"
+#define KEY_WIFI_SSID "wifi_ssid"
+#define KEY_WIFI_PASS "wifi_pass"
 #define KEY_DEV_TOKEN_SEEDED "dev_seed"
 
 static nvs_handle_t s_handle;
@@ -194,6 +196,45 @@ bool config_store_has_token(void)
 {
     char token[ROBO_TOKEN_MAX + 1];
     return config_store_get_token(token, sizeof(token));
+}
+
+bool config_store_has_wifi_credentials(void)
+{
+    char ssid[33];
+    return config_store_get_wifi_credentials(ssid, sizeof(ssid), NULL, 0);
+}
+
+esp_err_t config_store_set_wifi_credentials(const char *ssid, const char *password)
+{
+    if (ssid == NULL || ssid[0] == '\0') {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    esp_err_t err = config_store_set_string(KEY_WIFI_SSID, ssid);
+    if (err != ESP_OK) {
+        return err;
+    }
+
+    return config_store_set_string(KEY_WIFI_PASS, password != NULL ? password : "");
+}
+
+bool config_store_get_wifi_credentials(char *ssid, size_t ssid_len, char *password, size_t password_len)
+{
+    if (ssid == NULL || ssid_len == 0) {
+        return false;
+    }
+
+    if (!config_store_get_string(KEY_WIFI_SSID, ssid, ssid_len) || ssid[0] == '\0') {
+        return false;
+    }
+
+    if (password != NULL && password_len > 0) {
+        if (!config_store_get_string(KEY_WIFI_PASS, password, password_len)) {
+            password[0] = '\0';
+        }
+    }
+
+    return true;
 }
 
 void config_store_get_server_url(char *out, size_t out_len)

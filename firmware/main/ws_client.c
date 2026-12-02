@@ -21,6 +21,7 @@
 #include "freertos/task.h"
 #include "ota.h"
 #include "protocol.h"
+#include "provisioning.h"
 #include "reminders.h"
 #include "ui.h"
 #include "time_sync.h"
@@ -165,6 +166,8 @@ static void send_status(void)
 
 static void handle_auth_error(const char *code, const char *message)
 {
+    provisioning_auth_failed();
+
     if (strcmp(code, "DEVICE_REVOKED") == 0) {
         ESP_LOGW(TAG, "device revoked");
         ui_show_error("Device revoked", "Pair this device again");
@@ -221,6 +224,7 @@ static void handle_state(const robo_server_message_t *message)
         s_auth_failures = 0;
         ota_confirm_boot();
         send_status();
+        provisioning_ws_ready();
     }
 }
 

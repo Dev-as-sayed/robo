@@ -10,7 +10,8 @@
       "channel": "development",
       "env": {
         "EXPO_PUBLIC_API_URL": "https://server.robo.amsayed.site/api/v1",
-        "EXPO_PUBLIC_SENTRY_ENVIRONMENT": "development"
+        "EXPO_PUBLIC_SENTRY_ENVIRONMENT": "development",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       }
     },
     "preview": {
@@ -27,7 +28,8 @@
       "channel": "production",
       "env": {
         "EXPO_PUBLIC_API_URL": "https://server.robo.amsayed.site/api/v1",
-        "EXPO_PUBLIC_SENTRY_ENVIRONMENT": "production"
+        "EXPO_PUBLIC_SENTRY_ENVIRONMENT": "production",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       }
     }
   },

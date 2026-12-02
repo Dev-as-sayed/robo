@@ -36,6 +36,7 @@ const statusTones: Record<DeviceStatus, PillTone> = {
 };
 
 function PairingPanel() {
+  const router = useRouter();
   const [requestCode, { isLoading, error }] = usePairingCodeMutation();
   const [pairing, setPairing] = useState<PairingCode | null>(null);
   const [secondsLeft, setSecondsLeft] = useState("0:00");
@@ -73,7 +74,17 @@ function PairingPanel() {
           />
         ) : null}
         <Button
+          label="Set up Robo"
+          onPress={() => router.push("/setup-robo")}
+          accessibilityHint="Scans for a nearby Robo and sends it your Wi-Fi details over Bluetooth."
+        />
+        <Text style={styles.pairBody}>
+          Bluetooth setup needs a development build. If it is unavailable,
+          create a pairing code and use a provisioning client instead.
+        </Text>
+        <Button
           label="Create pairing code"
+          variant="ghost"
           onPress={() => void generate()}
           loading={isLoading}
           accessibilityHint="Generates a ten-minute code to pair a new speaker."

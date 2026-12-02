@@ -3,6 +3,8 @@
 #include <string.h>
 
 #include "app_state.h"
+#include "config_store.h"
+#include "provisioning.h"
 #include "esp_event.h"
 #include "esp_log.h"
 #include "esp_netif.h"
@@ -71,6 +73,10 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base, int32_t e
         xEventGroupClearBits(s_events, WIFI_CONNECTED_BIT);
         app_state_set_wifi_connected(false);
 
+        if (provisioning_is_active()) {
+            provisioning_notify("error:wifi");
+        }
+
         if (event != NULL) {
             ESP_LOGW(TAG, "disconnected reason=%d", event->reason);
         }
@@ -92,6 +98,10 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base, int32_t e
         robo_phase_t phase = app_state_phase();
         if (phase == ROBO_PHASE_OFFLINE || phase == ROBO_PHASE_BOOT) {
             app_state_set_phase(ROBO_PHASE_CONNECTING, "wifi connected");
+        }
+
+        if (provisioning_is_active()) {
+            provisioning_notify("wifi_ok");
         }
     }
 }
@@ -139,6 +149,26 @@ esp_err_t wifi_manager_init(void)
     return esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifi_event_handler, NULL);
 }
 
+static esp_err_t apply_station_config(void)
+{
+    char ssid[33];
+    char password[65];
+    if (!config_store_get_wifi_credentials(ssid, sizeof(ssid), password, sizeof(password))) {
+        ESP_LOGE(TAG, "no Wi-Fi credentials saved");
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    wifi_config_t station_config = {0};
+    strlcpy((char *)station_config.sta.ssid, ssid, sizeof(station_config.sta.ssid));
+    strlcpy((char *)station_config.sta.password, password, sizeof(station_config.sta.password));
+    station_config.sta.threshold.authmode = password[0] != '\0' ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+    station_config.sta.pmf_cfg.capable = true;
+    station_config.sta.pmf_cfg.required = false;
+    memset(password, 0, sizeof(password));
+
+    return esp_wifi_set_config(WIFI_IF_STA, &station_config);
+}
+
 esp_err_t wifi_manager_start(void)
 {
     if (s_events == NULL) {
@@ -153,7 +183,7 @@ esp_err_t wifi_manager_start(void)
 
     esp_wifi_stop();
 
-    err = esp_wifi_set_storage(WIFI_STORAGE_FLASH);
+    err = esp_wifi_set_storage(WIFI_STORAGE_RAM);
     if (err != ESP_OK) {
         return err;
     }
@@ -165,6 +195,11 @@ esp_err_t wifi_manager_start(void)
 
     err = esp_wifi_start();
     if (err != ESP_OK && err != ESP_ERR_WIFI_STATE) {
+        return err;
+    }
+
+    err = apply_station_config();
+    if (err != ESP_OK) {
         return err;
     }
 
@@ -183,6 +218,27 @@ esp_err_t wifi_manager_start(void)
 bool wifi_manager_is_connected(void)
 {
     return s_events != NULL && (xEventGroupGetBits(s_events) & WIFI_CONNECTED_BIT) != 0;
+}
+
+bool wifi_manager_is_started(void)
+{
+    return s_started;
+}
+
+esp_err_t wifi_manager_reconfigure(void)
+{
+    if (!s_started) {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    esp_wifi_disconnect();
+    esp_err_t err = apply_station_config();
+    if (err != ESP_OK) {
+        return err;
+    }
+
+    s_reconnect_delay_ms = WIFI_RECONNECT_MIN_MS;
+    return esp_wifi_connect();
 }
 
 esp_err_t wifi_manager_wait_connected(TickType_t timeout)
