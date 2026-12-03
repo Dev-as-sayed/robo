@@ -31,17 +31,17 @@ Both sides request MTU 247. The firmware reassembles writes until `\n`.
 
 ## Mobile app
 
-BLE requires a development build; it does not work in Expo Go.
+BLE works in the installed Robo app (preview APK) and in local native debug builds.
+It does not work in Expo Go.
 
 ```bash
 pnpm --dir apps/mobile install
 
-# Native development build
+# Local native debug build (Metro + USB device)
 npx expo prebuild --clean
 npx expo run:android
-# or: npx eas-cli build --profile development --platform android
 
-# Production/preview builds continue to work without BLE changes
+# Standalone preview APK with BLE
 npx eas-cli build --profile preview --platform android
 ```
 

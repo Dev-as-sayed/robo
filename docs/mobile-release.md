@@ -2,13 +2,14 @@
 
 ## EAS
 
-`apps/mobile/eas.json` defines development, preview and production profiles.
+`apps/mobile/eas.json` defines preview and production profiles. Preview is an
+internal-distribution release APK; production is the store AAB.
 The Expo project is linked as `@amsayed231/robo`, and `app.json` contains its
 project ID. Then:
 
 ```bash
 cd apps/mobile
-eas build --profile development --platform android
+eas build --profile preview --platform android
 eas build --profile production --platform all
 eas submit --profile production --platform all
 ```
@@ -19,8 +20,7 @@ not committed.
 
 ## Release environment
 
-Set `EXPO_PUBLIC_API_URL` in the EAS environment for development, preview and
-production. Production builds require an HTTPS URL and must not point at
+Set `EXPO_PUBLIC_API_URL` in the EAS environment for preview and production. Production builds require an HTTPS URL and must not point at
 localhost or a private address. The `eas-build-pre-install` hook runs
 `scripts/check-release-env.mjs`, so a preview or production build fails before
 installation when the URL is missing or local.
@@ -63,8 +63,8 @@ Authenticated flow (requires a test account):
 ROBOTEST_EMAIL=... ROBOTEST_PASSWORD=... maestro test .maestro/sign-in.yaml
 ```
 
-Maestro needs a running emulator/simulator and a development or preview build.
-Add `expo-dev-client` before producing development builds.
+Maestro needs a running emulator/simulator and a preview build. Install the
+preview APK, or run a local debug build with `npx expo run:android`.
 
 ## Play policy
 
@@ -86,7 +86,7 @@ reconnect behavior before every store submission.
 
 - [x] Expo project ID linked (`@amsayed231/robo`).
 - [ ] EAS signing credentials configured.
-- [ ] `EXPO_PUBLIC_API_URL` set for development, preview and production.
+- [ ] `EXPO_PUBLIC_API_URL` set for preview and production.
 - [ ] Android FCM V1 push credentials configured.
 - [ ] Sentry DSN and source-map upload configured.
 - [x] Upgrade to Expo SDK 54 with compile/target SDK 36.

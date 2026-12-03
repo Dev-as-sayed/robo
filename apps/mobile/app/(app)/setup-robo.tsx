@@ -176,7 +176,8 @@ export default function SetupRoboScreen() {
       )}
 
       <Text style={styles.footnote}>
-        Bluetooth setup needs a development build. It does not work in Expo Go.
+        Bluetooth setup works in the installed Robo app. It does not work in Expo
+        Go.
       </Text>
     </Screen>
   );

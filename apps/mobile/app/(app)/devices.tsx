@@ -79,7 +79,7 @@ function PairingPanel() {
           accessibilityHint="Scans for a nearby Robo and sends it your Wi-Fi details over Bluetooth."
         />
         <Text style={styles.pairBody}>
-          Bluetooth setup needs a development build. If it is unavailable,
+          Bluetooth setup works in the installed Robo app. If it is unavailable,
           create a pairing code and use a provisioning client instead.
         </Text>
         <Button
