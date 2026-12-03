@@ -21,7 +21,7 @@
     "@reduxjs/toolkit": "^2.2.7",
     "@sentry/react-native": "~7.2.0",
     "buffer": "6.0.3",
-    "expo": "~54.0.38",
+    "expo": "~58.1.0",
     "expo-camera": "~17.0.10",
     "expo-constants": "~18.0.14",
     "expo-contacts": "~15.0.11",
