@@ -74,13 +74,19 @@ function PairingPanel() {
           />
         ) : null}
         <Button
-          label="Set up Robo"
+          label="Scan QR on Robo"
+          onPress={() => router.push("/scan-robo")}
+          accessibilityHint="Opens the camera to scan the QR code shown on the Robo screen."
+        />
+        <Button
+          label="Set up without QR"
+          variant="ghost"
           onPress={() => router.push("/setup-robo")}
-          accessibilityHint="Scans for a nearby Robo and sends it your Wi-Fi details over Bluetooth."
+          accessibilityHint="Scans for a nearby Robo over Bluetooth without scanning its QR code."
         />
         <Text style={styles.pairBody}>
-          Bluetooth setup works in the installed Robo app. If it is unavailable,
-          create a pairing code and use a provisioning client instead.
+          The QR only identifies the Robo. Wi-Fi details and the pairing token are
+          sent over Bluetooth, then Robo connects to the server.
         </Text>
         <Button
           label="Create pairing code"

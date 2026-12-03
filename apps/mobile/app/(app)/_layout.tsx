@@ -190,6 +190,7 @@ export default function AppLayout() {
       <Tabs.Screen name="quizzes" options={{ href: null }} />
       <Tabs.Screen name="vision" options={{ href: null }} />
       <Tabs.Screen name="setup-robo" options={{ href: null }} />
+      <Tabs.Screen name="scan-robo" options={{ href: null }} />
       <Tabs.Screen name="help" options={{ href: null }} />
     </Tabs>
   );

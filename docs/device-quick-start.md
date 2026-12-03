@@ -12,19 +12,19 @@ validated.
 
 ## Setup
 
-The current firmware uses ESP-IDF BLE provisioning. In-app setup is descoped
-from the mobile v1 release, so use an ESP-IDF provisioning client for Wi-Fi.
-The client must also send `token` and `serverUrl` to the `robo-config` endpoint,
-or the firmware must be built with `ROBO_DEVICE_TOKEN` for a development unit.
+Robo uses in-app Bluetooth setup. The screen shows a QR code while the device
+is unpaired.
 
 1. Plug in the device. The LED pulses while it boots.
-2. Open an ESP-IDF BLE provisioning client and scan for the device's Bluetooth
-   service name shown on the screen.
-3. Enter the proof-of-possession shown on the screen.
-4. Choose a 2.4 GHz Wi-Fi network and enter its password.
-5. Wait for the LED to settle. The device connects and authenticates with the
-   server using its stored pairing token.
+2. Install and open the Robo app, then go to Devices → Scan QR on Robo.
+3. Scan the QR shown on the OLED.
+4. Enter a 2.4 GHz Wi-Fi name and password in the app.
+5. Wait for the status to reach "Robo is online"; the LED settles.
 6. Tap the microphone button and say "What can you do?" to test the connection.
+
+If the camera cannot scan the small OLED code, use **Set up without QR** in the
+same app screen. The QR only identifies the device; Wi-Fi details and the
+pairing token are sent over Bluetooth.
 
 ## Controls
 

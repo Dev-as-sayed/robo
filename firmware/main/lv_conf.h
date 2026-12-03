@@ -53,7 +53,7 @@
 #define LV_USE_BAR 1
 #define LV_USE_ARC 1
 #define LV_USE_LINE 1
-#define LV_USE_IMG 0
+#define LV_USE_IMG 1
 #define LV_USE_SPINNER 1
 #define LV_USE_ANIMIMG 0
 #define LV_USE_MSGBOX 0
@@ -62,7 +62,7 @@
 #define LV_USE_CHART 0
 #define LV_USE_TEXTAREA 0
 #define LV_USE_KEYBOARD 0
-#define LV_USE_CANVAS 0
+#define LV_USE_CANVAS 1
 #define LV_USE_SWITCH 0
 #define LV_USE_SLIDER 0
 #define LV_USE_ROLLER 0
@@ -71,7 +71,7 @@
 #define LV_USE_TABVIEW 0
 #define LV_USE_TILEVIEW 0
 #define LV_USE_WIN 0
-#define LV_USE_QRCODE 0
+#define LV_USE_QRCODE 1
 #define LV_USE_BTNMATRIX 0
 #define LV_USE_CALENDAR 0
 #define LV_USE_COLORWHEEL 0

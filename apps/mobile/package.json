@@ -22,6 +22,7 @@
     "@sentry/react-native": "~7.2.0",
     "buffer": "6.0.3",
     "expo": "~54.0.38",
+    "expo-camera": "~17.0.10",
     "expo-constants": "~18.0.14",
     "expo-contacts": "~15.0.11",
     "expo-device": "~8.0.10",

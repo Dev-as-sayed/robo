@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { ErrorBanner } from "@/components/ErrorBanner";
@@ -45,6 +45,11 @@ function describeStatus(status: ProvisionStatus | null): string {
 
 export default function SetupRoboScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ deviceId?: string }>();
+  const scannedDeviceId =
+    typeof params.deviceId === "string" && /^robo-[a-z0-9]{4,32}$/i.test(params.deviceId)
+      ? params.deviceId.toLowerCase()
+      : "";
   const dispatch = useAppDispatch();
   const [ssid, setSsid] = useState("");
   const [password, setPassword] = useState("");
@@ -81,6 +86,7 @@ export default function SetupRoboScreen() {
         jwt: tokens.accessToken,
         ssid: ssid.trim(),
         password,
+        expectedDeviceId: scannedDeviceId || undefined,
         onStatus: setStatus,
       });
 
@@ -107,9 +113,34 @@ export default function SetupRoboScreen() {
 
       <Text style={styles.title}>Pair your speaker</Text>
       <Text style={styles.muted}>
-        Bluetooth is used only while setting up. After that, Robo and your phone
+        Scan the QR code on Robo&apos;s screen, then enter your Wi-Fi details.
+        Bluetooth is used only while setting up; after that, Robo and your phone
         both talk to the Robo server over the internet.
       </Text>
+
+      {scannedDeviceId ? (
+        <Card title="SCANNED ROBO" tone="accent">
+          <Text style={styles.scannedId}>{scannedDeviceId}</Text>
+          <Button
+            label="Scan a different QR"
+            variant="ghost"
+            onPress={() => router.push("/scan-robo")}
+            disabled={busy}
+          />
+        </Card>
+      ) : (
+        <Card title="IDENTIFY ROBO">
+          <Text style={styles.muted}>
+            Scan the QR code shown on Robo&apos;s screen. If the screen is not
+            showing a code, you can continue without it.
+          </Text>
+          <Button
+            label="Scan QR on Robo"
+            onPress={() => router.push("/scan-robo")}
+            disabled={busy}
+          />
+        </Card>
+      )}
 
       <Card title="BEFORE YOU START">
         <Text style={styles.muted}>• Use a 2.4 GHz Wi-Fi network.</Text>
@@ -176,8 +207,8 @@ export default function SetupRoboScreen() {
       )}
 
       <Text style={styles.footnote}>
-        Bluetooth setup works in the installed Robo app. It does not work in Expo
-        Go.
+        The QR identifies the speaker. Bluetooth carries the Wi-Fi details and
+        token. This does not work in Expo Go.
       </Text>
     </Screen>
   );
@@ -194,6 +225,12 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: 14,
     lineHeight: 21,
+  },
+  scannedId: {
+    color: colors.accent,
+    fontSize: 16,
+    fontWeight: "700",
+    letterSpacing: 0.4,
   },
   statusRow: {
     flexDirection: "row",

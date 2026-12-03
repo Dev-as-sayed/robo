@@ -55,6 +55,8 @@ static lv_obj_t *s_provision_title;
 static lv_obj_t *s_provision_device;
 static lv_obj_t *s_provision_pop;
 static lv_obj_t *s_provision_detail;
+static lv_obj_t *s_provision_qr;
+static lv_obj_t *s_provision_qr_bg;
 static lv_obj_t *s_error_title;
 static lv_obj_t *s_error_body;
 static ui_mode_t s_mode;
@@ -361,21 +363,36 @@ esp_err_t ui_init(void)
         0, 50, 128, 14, LV_TEXT_ALIGN_CENTER
     );
 
+    s_provision_qr_bg = lv_obj_create(s_provision_screen);
+    lv_obj_set_pos(s_provision_qr_bg, 2, 3);
+    lv_obj_set_size(s_provision_qr_bg, 58, 58);
+    lv_obj_set_style_bg_color(s_provision_qr_bg, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(s_provision_qr_bg, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(s_provision_qr_bg, 0, 0);
+    lv_obj_set_style_radius(s_provision_qr_bg, 0, 0);
+    lv_obj_set_style_pad_all(s_provision_qr_bg, 0, 0);
+    lv_obj_clear_flag(s_provision_qr_bg, LV_OBJ_FLAG_SCROLLABLE);
+
+    s_provision_qr = lv_qrcode_create(
+        s_provision_qr_bg, 50, lv_color_black(), lv_color_white()
+    );
+    lv_obj_set_pos(s_provision_qr, 4, 4);
+
     s_provision_title = make_label(
-        s_provision_screen, "Set up Robo", &lv_font_montserrat_12, COLOR_WHITE,
-        0, 0, 128, 14, LV_TEXT_ALIGN_CENTER
+        s_provision_screen, "SET UP", &lv_font_montserrat_12, COLOR_WHITE,
+        62, 2, 64, 14, LV_TEXT_ALIGN_LEFT
     );
     s_provision_device = make_label(
-        s_provision_screen, "", &lv_font_montserrat_12, COLOR_MUTED,
-        0, 14, 128, 20, LV_TEXT_ALIGN_CENTER
+        s_provision_screen, "SCAN", &lv_font_montserrat_12, COLOR_MUTED,
+        62, 18, 64, 14, LV_TEXT_ALIGN_LEFT
     );
     s_provision_pop = make_label(
-        s_provision_screen, "", &lv_font_montserrat_20, COLOR_AMBER,
-        0, 34, 128, 20, LV_TEXT_ALIGN_CENTER
+        s_provision_screen, "ROBO APP", &lv_font_montserrat_12, COLOR_AMBER,
+        62, 32, 64, 14, LV_TEXT_ALIGN_LEFT
     );
     s_provision_detail = make_label(
-        s_provision_screen, "", &lv_font_montserrat_12, COLOR_WHITE,
-        0, 54, 128, 10, LV_TEXT_ALIGN_CENTER
+        s_provision_screen, "", &lv_font_montserrat_12, COLOR_MUTED,
+        62, 48, 64, 14, LV_TEXT_ALIGN_LEFT
     );
 
     s_error_title = make_label(
@@ -412,20 +429,34 @@ void ui_show_provisioning(
     }
 
     if (s_ui_ready) {
-        lv_label_set_text(s_provision_device, device_id != NULL ? device_id : "");
-        lv_label_set_text(s_provision_pop, pop != NULL ? pop : "");
-        lv_label_set_text(s_provision_detail, detail != NULL ? detail : "");
-        if (service_name != NULL) {
-            char buffer[96];
-            snprintf(
-                buffer,
-                sizeof(buffer),
-                "%s\nBT: %s",
-                device_id != NULL ? device_id : "Robo",
-                service_name
-            );
-            lv_label_set_text(s_provision_device, buffer);
+        (void)pop;
+
+        if (s_provision_qr != NULL && device_id != NULL && device_id[0] != '\0') {
+            if (lv_qrcode_update(
+                    s_provision_qr,
+                    device_id,
+                    (uint32_t)strlen(device_id)
+                ) != LV_RES_OK) {
+                lv_label_set_text(s_provision_device, "QR ERROR");
+            }
         }
+
+        if (service_name != NULL) {
+            lv_label_set_text(s_provision_device, "SCAN");
+            lv_label_set_text(s_provision_pop, "ROBO APP");
+        }
+
+        char short_id[8] = "";
+        if (device_id != NULL) {
+            size_t length = strlen(device_id);
+            if (length > 4) {
+                snprintf(short_id, sizeof(short_id), "%s", device_id + length - 4);
+            } else {
+                snprintf(short_id, sizeof(short_id), "%s", device_id);
+            }
+        }
+        lv_label_set_text(s_provision_detail, short_id);
+        (void)detail;
         load_mode_locked(UI_MODE_PROVISIONING);
     }
 

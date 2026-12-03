@@ -6,16 +6,29 @@ backend over the internet; no phone-to-Robo network connection remains.
 
 ## Flow
 
-1. Phone calls `POST /api/v1/devices/pairing-code` with the user's JWT.
-2. Phone scans for the `Robo-Setup` BLE service and connects.
-3. Phone reads the `deviceId` characteristic.
-4. Phone calls `POST /api/v1/devices/pair { code, deviceId }` and receives the device token.
-5. Phone writes `{ ssid, pass, token, serverUrl }\n` to the `config` characteristic in
+1. Robo advertises `Robo-Setup` and shows a QR code containing its device ID on the OLED.
+2. The Robo app scans the QR with the camera and proves it belongs to a Robo device.
+3. Phone scans for the `Robo-Setup` BLE service and connects.
+4. Phone reads the `deviceId` characteristic and confirms it matches the scanned QR.
+5. Phone calls `POST /api/v1/devices/pairing-code` with the user's JWT, then
+   `POST /api/v1/devices/pair { code, deviceId }` and receives the device token.
+6. Phone writes `{ ssid, pass, token, serverUrl }\n` to the `config` characteristic in
    chunks of at most 180 bytes.
-6. Robo saves the values to NVS, joins the 2.4 GHz network, opens `/ws/device`, and sends
+7. Robo saves the values to NVS, joins the 2.4 GHz network, opens `/ws/device`, and sends
    `hello { deviceId, token }`.
-7. Phone watches the `status` notifications and polls `GET /devices` until the Robo is
+8. Phone watches the `status` notifications and polls `GET /devices` until the Robo is
    `ONLINE`.
+
+The QR is only discovery/verification. Bluetooth still carries the Wi-Fi password and the
+device token; nothing secret is encoded in the QR. "Set up without QR" remains available
+as a fallback.
+
+### QR payload
+
+The OLED shows the raw device ID, `robo-<12 hex>`, as a QR code (LVGL QR, ECC Medium,
+about 50×50 px on the 128×64 display). The scanner also accepts
+`robo://setup?deviceId=robo-…` for future links, but the firmware currently prints the bare
+ID.
 
 ## GATT layout
 
@@ -115,7 +128,7 @@ token and restarts into setup mode.
    - Revoke the device in the app.
    - Robo fails `hello` with `DEVICE_REVOKED`, clears the token, restarts into BLE setup.
    - Run setup again and confirm the device returns as `ONLINE`.
-6. **Normal reboot**
+7. **Normal reboot**
    - Power-cycle a paired Robo.
    - It does not advertise BLE; it joins Wi-Fi and reconnects `/ws/device` directly.
 

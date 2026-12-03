@@ -63,6 +63,8 @@ export interface ProvisionRoboOptions {
   jwt: string;
   ssid: string;
   password: string;
+  /** Device ID from the QR code, used to confirm the phone found the right Robo. */
+  expectedDeviceId?: string;
   onStatus?: (status: ProvisionStatus) => void;
 }
 
@@ -317,6 +319,7 @@ export async function provisionRobo({
   jwt,
   ssid,
   password,
+  expectedDeviceId,
   onStatus,
 }: ProvisionRoboOptions): Promise<ProvisionRoboResult> {
   const report = (status: ProvisionStatus) => {
@@ -356,6 +359,16 @@ export async function provisionRobo({
       throw new ProvisionError(
         "read",
         "Robo did not return a device ID. Restart it and try again."
+      );
+    }
+
+    if (
+      expectedDeviceId &&
+      deviceId.toLowerCase() !== expectedDeviceId.toLowerCase()
+    ) {
+      throw new ProvisionError(
+        "read",
+        "The QR belongs to a different Robo. Move closer to the scanned Robo and try again."
       );
     }
 

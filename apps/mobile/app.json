@@ -52,6 +52,13 @@
           "neverForLocation": true,
           "bluetoothAlwaysPermission": "Robo uses Bluetooth only while setting up your speaker."
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Robo uses the camera to scan the QR code on your speaker.",
+          "recordAudioAndroid": false
+        }
       ]
     ],
     "experiments": {
